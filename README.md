@@ -1,0 +1,65 @@
+# GeoPharma
+
+Mapeamento geográfico da rede própria e da concorrência, para a equipe de Pricing.
+Escopo e regras: [PROJECT_SPEC.md](PROJECT_SPEC.md).
+
+## Executar
+
+Requer Node.js 22 ou superior.
+
+```
+npm install
+npm run dev      # desenvolvimento
+npm test         # testes das regras de negócio
+npm run build    # gera dist/
+npm run preview  # serve dist/ localmente
+```
+
+Para publicar, copie `dist/` para qualquer servidor web estático. Abrir o `index.html` direto do disco não funciona.
+
+## Dados
+
+- Tudo fica no IndexedDB do navegador, por perfil e por endereço de acesso. Mudar o endereço ou a porta
+  em que o app é servido resulta em uma base vazia: faça backup antes e restaure depois.
+- O backup JSON inclui estabelecimentos e histórico de importações. A configuração de geocodificação fica
+  fora, para que um arquivo recebido não mude o destino dos endereços.
+
+## Rede
+
+| Destino | O que é enviado |
+|---|---|
+| OpenFreeMap (mapa base) | Região e zoom visualizados. Troque em `src/constants/map.ts` |
+| Serviço de geocodificação | Somente o endereço. Desativado até ser configurado em Importações |
+
+## Decisões
+
+- **Coordenadas** fora do Brasil, invertidas ou 0,0 são recusadas; a linha é importada sem localização.
+- **Código** é único entre lojas próprias. Duplicidades são ignoradas por padrão e o usuário decide.
+- **Atualização por planilha**: célula vazia não apaga dado; coordenadas só são trocadas com autorização.
+- **Geocodificação**: 1 consulta a cada 1,2 s, com cache; resultados menos precisos que rua são descartados.
+- **SheetJS** é instalado do CDN oficial, pois a versão do npm está desatualizada e vulnerável.
+
+## Estrutura
+
+`services/` armazenamento, Excel, geocodificação e exportação · `utils/` regras puras · `constants/` categorias,
+rótulos e mapa · `components/` e `pages/` interface · `styles/theme.css` variáveis dos temas.
+
+## Versionamento
+
+Versões `MAIOR.MENOR.CORREÇÃO`, registradas no [CHANGELOG.md](CHANGELOG.md) e marcadas com tags `vX.Y.Z`.
+
+| Parte | Quando aumenta | Exemplo |
+|---|---|---|
+| CORREÇÃO | Conserto sem função nova | 1.0.0 → 1.0.1 |
+| MENOR | Função nova compatível | 1.0.1 → 1.1.0 |
+| MAIOR | Nova etapa do produto ou quebra de compatibilidade dos dados ou do backup | 1.1.0 → 2.0.0 |
+
+A `main` guarda o que está pronto; o trabalho novo é feito em branches (`feat/…`, `fix/…`). Para lançar, na `main`:
+
+1. Em `CHANGELOG.md`, mova os itens de "Não lançado" para a nova versão e faça o commit.
+2. `npm test` e `npm run build`
+3. `npm version patch` (ou `minor` / `major`): atualiza o `package.json`, faz o commit e cria a tag.
+4. `git push --follow-tags`
+5. `gh release create vX.Y.Z --notes "Resumo da versão"`
+
+A versão do app é independente da versão do formato de backup (`BACKUP_VERSION`).

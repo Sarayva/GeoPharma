@@ -1,0 +1,12 @@
+node_modules
+dist
+*.log
+.env*
+.vite
+.claude/settings.local.json
+
+# Dados comerciais: planilhas e backups nunca entram no repositório
+*.xlsx
+*.xls
+*.csv
+geopharma_backup_*.json

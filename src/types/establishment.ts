@@ -1,0 +1,54 @@
+export type EstablishmentType = 'OWN' | 'COMPETITOR'
+export type LocationSource = 'COORDINATES' | 'GEOCODING' | 'MANUAL'
+
+/** Formato interno único, independente da origem do dado (seção 6 da especificação). */
+export interface Establishment {
+  id: string
+  externalCode: string
+  name: string
+  type: EstablishmentType
+  brand: string
+  category: string
+  address: string
+  street: string
+  number: string
+  neighborhood: string
+  city: string
+  state: string
+  zipCode: string
+  /** `null` enquanto o registro não tiver localização. */
+  latitude: number | null
+  longitude: number | null
+  locationSource: LocationSource | null
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+/** Dados editáveis: tudo que não é controlado pelo armazenamento. */
+export type EstablishmentData = Omit<Establishment, 'id' | 'createdAt' | 'updatedAt'>
+
+export type TextField =
+  | 'externalCode' | 'name' | 'brand' | 'category' | 'address' | 'street' | 'number'
+  | 'neighborhood' | 'city' | 'state' | 'zipCode' | 'notes'
+
+export interface Position {
+  latitude: number
+  longitude: number
+}
+
+export interface ImportRecord {
+  id: string
+  fileName: string
+  sheetName: string
+  type: EstablishmentType
+  importedAt: string
+  created: number
+  updated: number
+  skipped: number
+}
+
+export interface GeocodingSettings {
+  /** Endpoint de busca compatível com a API do Nominatim; vazio = desativado. */
+  endpoint: string
+}
