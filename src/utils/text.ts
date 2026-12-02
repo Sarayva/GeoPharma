@@ -24,4 +24,10 @@ export function formatDateTime(iso: string): string {
     : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
+/** dd/mm/aaaa */
+export function formatDate(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR')
+}
+
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))

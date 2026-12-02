@@ -3,8 +3,9 @@ import type { TextField } from '../../types/establishment'
 import { normalize } from '../../utils/text'
 import type { SheetRow } from './workbookReader'
 
-export type ImportField = TextField | 'latitude' | 'longitude'
-export const IMPORT_FIELDS: ImportField[] = [...TEXT_FIELDS, 'latitude', 'longitude']
+/** sheetNotes: avisos que vieram na planilha; são acrescentados às observações. */
+export type ImportField = TextField | 'latitude' | 'longitude' | 'sheetNotes'
+export const IMPORT_FIELDS: ImportField[] = [...TEXT_FIELDS, 'latitude', 'longitude', 'sheetNotes']
 
 /** Campo -> índice da coluna. */
 export type ColumnMapping = Partial<Record<ImportField, number>>
@@ -25,6 +26,7 @@ const ALIASES: Record<ImportField, string[]> = {
   notes: ['notes', 'observacoes', 'observacao', 'obs', 'comentarios'],
   latitude: ['latitude', 'lat', 'coord y', 'y'],
   longitude: ['longitude', 'long', 'lng', 'lon', 'coord x', 'x'],
+  sheetNotes: ['pendencias', 'pendencia', 'alertas', 'avisos'],
 }
 
 /** Sugere o mapeamento a partir dos nomes de coluna; o usuário pode corrigir. */

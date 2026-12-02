@@ -1,10 +1,19 @@
 # GeoPharma — Especificação Técnica do Projeto
 
-**Versão:** 1.0  
+**Versão:** 1.1  
 **Produto:** GeoPharma  
 **Escopo:** V1 — Mapeamento geográfico da rede e concorrência  
 **Público inicial:** Equipe de Pricing  
-**Status:** Especificação inicial aprovada
+**Status:** V1 implementada; especificação atualizada com as decisões do desenvolvimento
+
+## Histórico de versões
+
+| Versão | Data | Alterações |
+|---|---|---|
+| 1.0 | 01/12/2026 | Especificação inicial aprovada |
+| 1.1 | 02/12/2026 | Incorpora o que foi decidido e implementado até o app 1.3.0: camada de bricks IQVIA, validação centralizada em três níveis, pendências, duplicidades com revisão, área de atuação (PR), inativação, proteção dos dados e conferência de posição. Base: `docs/AUDITORIA_V1.md`. As mudanças estão marcadas com **(1.1)** |
+
+Versões do aplicativo correspondentes: 1.0.0 (V1), 1.1.0 (bricks), 1.2.0 (validação), 1.3.0 (correções de fechamento).
 
 ---
 
@@ -112,8 +121,10 @@ Tela inicial com indicadores básicos:
 - Quantidade de municípios representados.
 - Quantidade de registros sem coordenadas.
 - Última atualização dos dados.
+- **(1.1)** Registros com pendências (seção 7.5).
+- **(1.1)** Cartão "Proteção dos dados" (seção 9.5).
 
-Os indicadores devem ser objetivos e calculados a partir dos dados locais.
+Os indicadores devem ser objetivos e calculados a partir dos dados locais. **(1.1)** Registros inativos não entram nas contagens; o Dashboard informa quantos existem.
 
 ### 3.2 Mapa
 
@@ -146,6 +157,10 @@ Funcionalidades:
 - Edição de informações.
 - Correção manual da localização.
 - Exclusão de registros mediante confirmação.
+- **(1.1)** A tela também lista concorrentes (abas Lojas próprias / Concorrentes / Todos), para que qualquer registro sem localização possa ser corrigido no mesmo lugar.
+- **(1.1)** Inativar e reativar registros (seção 6.4). O diálogo de exclusão oferece "Inativar" como alternativa reversível.
+- **(1.1)** Filtros adicionais: brick, localização, pendências e situação (ativos/inativos).
+- **(1.1)** Selo com a quantidade de pendências em cada registro.
 
 ### 3.4 Importações
 
@@ -206,11 +221,26 @@ A implementação deverá:
 
 Não assumir que um serviço gratuito de geocodificação poderá ser utilizado sem limites. Respeitar suas políticas, limites de uso e condições de licença.
 
+**(1.1) Decisões de implementação:**
+
+- A geocodificação vem **desativada**; o endereço do serviço (compatível com a busca do Nominatim) é configurado na tela Importações. O Nominatim público é apenas uma sugestão e não permite uso em massa.
+- São enviados somente logradouro, número, município, UF e país; nunca nome, código ou bandeira.
+- Exige logradouro e município; resultados menos precisos que a rua são descartados.
+- Uma consulta a cada 1,2 s, com cache local e interrupção após 3 falhas seguidas.
+- A geocodificação em lote só preenche registros sem nenhuma coordenada.
+
 ### 4.3 Edição manual
 
 O usuário deverá conseguir selecionar um estabelecimento e ajustar sua posição diretamente no mapa.
 
 A aplicação deverá atualizar as coordenadas do registro e indicar que a localização foi corrigida manualmente.
+
+**(1.1)** Detalhes:
+
+- O ajuste é feito arrastando o marcador ou clicando no mapa; "Cancelar" ou **Esc** saem sem gravar nada (também ao cadastrar concorrente).
+- Ao salvar uma posição manual, o registro recebe `locationSource = MANUAL` e `locationConfirmedAt` (data da conferência), exibido nos detalhes como "Posição confirmada em dd/mm/aaaa".
+- Coordenadas corrigidas automaticamente (seção 7.5) ficam marcadas como `AUTO_CORRECTED` e geram aviso até serem conferidas: pelo ajuste no mapa ou pelo botão "Confirmar posição".
+- A conferência deixa de valer quando a coordenada muda por importação ou geocodificação.
 
 ---
 
@@ -257,6 +287,8 @@ Exemplos de categorias:
 
 As categorias deverão ser configuráveis futuramente, evitando regras fixas espalhadas pelo código.
 
+**(1.1)** Ainda não implementado pela interface: hoje as categorias são sugestões centralizadas em `src/constants/establishment.ts`, e o campo aceita texto livre.
+
 ---
 
 ## 6. Modelo de dados
@@ -284,8 +316,10 @@ Campos:
 | zipCode | string | CEP |
 | latitude | number | Latitude |
 | longitude | number | Longitude |
-| locationSource | enum | COORDINATES, GEOCODING ou MANUAL |
+| locationSource | enum | COORDINATES, GEOCODING, MANUAL ou **(1.1)** AUTO_CORRECTED |
+| locationConfirmedAt | string \| null | **(1.1)** Data em que a posição foi conferida no mapa |
 | notes | string | Observações |
+| active | boolean | **(1.1)** false = inativado (seção 6.4) |
 | createdAt | string | Data de criação |
 | updatedAt | string | Data da última atualização |
 
@@ -298,6 +332,10 @@ Campos:
 - A ausência de coordenadas não deverá impedir a importação do registro.
 - O código externo deverá ser preservado quando fornecido.
 - A aplicação deverá evitar duplicidades conforme as regras de importação.
+- **(1.1)** O código externo é tratado como CNPJ: gravado só com dígitos e exibido formatado (zeros à esquerda perdidos pelo Excel são recuperados). Códigos alfanuméricos são mantidos como vieram.
+- **(1.1)** O CEP é gravado só com dígitos e exibido formatado; o município, com a grafia oficial do IBGE quando for do Paraná.
+- **(1.1)** O brick IQVIA **não** faz parte do registro: é calculado a partir das coordenadas (seção 8.5).
+- **(1.1)** Coordenadas fora da área de atuação (seção 7.5) são gravadas, para permitir a correção, mas não aparecem no mapa.
 
 ### 6.3 Identificação de duplicidades
 
@@ -306,6 +344,28 @@ Para lojas próprias, utilizar prioritariamente o código externo como identific
 Para concorrentes, utilizar uma combinação de nome, endereço e município como sugestão de possível duplicidade.
 
 A aplicação não deverá excluir ou mesclar registros automaticamente sem apresentar a situação ao usuário.
+
+**(1.1)** Regras implementadas (planilha comparada com ela mesma e com os registros gravados):
+
+| Situação | Tipo | Ação padrão |
+|---|---|---|
+| Mesmo CNPJ de um registro gravado | Forte | Atualizar existente |
+| Mesmo nome e endereço de um registro gravado (útil para quem não tem CNPJ) | Forte | Atualizar existente |
+| Mesmo CNPJ de outra linha da planilha, ou registro que outra linha já vai atualizar | Repetição | Ignorar |
+| Mesmo endereço normalizado ("Av." = "Avenida"), com CNPJ diferente ou ausente | Possível | **Revisar** |
+| Mesma bandeira a menos de 80 m (só entre concorrentes) | Possível | **Revisar** |
+
+- Enquanto houver linhas em "Revisar", a importação não pode ser confirmada; há botões para aplicar uma ação a todas.
+- A mensagem indica com quem a linha conflita (nome e linha, ou "já cadastrado").
+- Lojas próprias com código já usado por outra loja nunca são criadas em duplicidade.
+
+### 6.4 Inativação (1.1)
+
+- Em vez de excluir, o usuário pode inativar um registro (loja fechada, concorrente que deixou de interessar).
+- Inativos ficam fora do mapa, das contagens do Dashboard, dos popups de brick e da geocodificação em lote.
+- Continuam na lista (filtro "Situação", esmaecidos), no backup e na exportação (coluna ATIVO).
+- A importação reconhece inativos, para não criar duplicados, mas não os reativa: a linha informa "registro inativo".
+- A exclusão definitiva continua disponível, com confirmação.
 
 ---
 
@@ -365,6 +425,47 @@ Verificar:
 
 Os erros deverão ser apresentados antes da confirmação da importação.
 
+### 7.5 Validação centralizada (1.1)
+
+As regras ficam em `src/services/validation/` (funções puras, com testes) e são usadas pela importação, pelo formulário de edição, pela lista de Lojas, pelos detalhes e pelo Dashboard.
+
+**Níveis:**
+
+| Nível | Efeito | Regras |
+|---|---|---|
+| Erro | A linha não é importada | Nome ausente |
+| Bloqueante | Importa, mas não aparece no mapa | Sem latitude/longitude; coordenada fora da área de atuação (ou latitude e longitude invertidas) |
+| Aviso | Importa e aparece no mapa | CNPJ ausente ou com dígito verificador inválido; CEP ausente, sem 8 dígitos ou fora da faixa da cidade; número ausente; município ausente; coordenada corrigida automaticamente e ainda não conferida; coordenada idêntica a outro registro com endereço diferente |
+
+**Normalização automática (sem aviso):** espaços extras, CNPJ e CEP só com dígitos, município com grafia oficial, UF por extenso convertida para sigla, vírgula ou ponto como separador decimal.
+
+**Correção automática de coordenadas** (marcada como `AUTO_CORRECTED`, com aviso até a conferência):
+
+- separador decimal perdido (ex.: -2345129546 → -23,45129546), recolocado pelo texto, sem perda de precisão;
+- sinal positivo no Paraná (ex.: 23,41 → -23,41);
+- texto "Coordenada corrigida automaticamente" na coluna de pendências da planilha (seção 7.6).
+
+A correção só é aplicada quando o resultado cai dentro da área de atuação.
+
+**Pendências calculadas, nunca gravadas:** são recalculadas a partir do registro e somem sozinhas quando o campo é corrigido. Aparecem como selo na lista, nos detalhes, no formulário ("Pendências ao salvar"), no filtro "Só com pendências" e no indicador do Dashboard.
+
+**Configuração:**
+
+- área de atuação (retângulo do Paraná: latitude -26,8 a -22,4; longitude -54,7 a -48,0): `src/constants/validation.ts`;
+- faixas de CEP das cidades com loja: `src/constants/cepRanges.ts` (cidade fora da tabela não gera aviso);
+- municípios do PR: `src/constants/municipiosPR.ts` (lista do IBGE).
+
+### 7.6 Pendências que vêm na planilha (1.1)
+
+- Uma coluna de pendências da planilha (reconhecida pelo nome PENDENCIAS) pode ser associada ao campo "Pendências (acrescentar às observações)".
+- O texto é acrescentado às observações com o prefixo "[Importação dd/mm/aaaa] ", sem apagar o que existe e sem repetir o mesmo texto.
+- Na atualização por planilha, as observações se acumulam: não são substituídas.
+
+### 7.7 Atualização por planilha (1.1)
+
+- Células vazias não apagam dados existentes.
+- Coordenadas que já aparecem no mapa só são trocadas pelas da planilha se o usuário marcar essa opção.
+
 ---
 
 ## 8. Mapa e experiência de utilização
@@ -416,6 +517,21 @@ Também deverá existir pesquisa textual por nome ou código.
 
 Os filtros deverão atualizar os marcadores e os indicadores apresentados na interface.
 
+**(1.1)** A pesquisa ignora acentos e maiúsculas e encontra o CNPJ com ou sem pontuação. Há também filtro por brick.
+
+### 8.5 Camada de bricks IQVIA (1.1)
+
+- Camada "Bricks" com a divisão de bricks da IQVIA, abaixo dos marcadores, com controle de visibilidade (ligada por padrão) e rótulo "código – nome" a partir do zoom 10.
+- **Regra de seleção:** toda cidade com loja aparece com todos os seus bricks. Hoje são 15 (1850, 1852, 1854–1861, 1863, 1865, 1870–1872), listados em `scripts/bricks-selecionados.json`.
+- `npm run build:bricks` gera `public/data/bricks_fsp.geojson` a partir do KML da IQVIA, que fica em `data-raw/` (fora do git e do app). A simplificação (~50 m) preserva as divisas entre bricks vizinhos.
+- Clicar em um brick mostra código, nome e quantas lojas próprias e concorrentes ativos, dentro dos filtros atuais, ficam nele.
+- O brick de cada estabelecimento é **derivado das coordenadas**, nunca gravado: aparece nos detalhes ("Fora dos bricks mapeados" ou "—"), no filtro e na exportação (BRICK_CODIGO e BRICK_NOME, este com o nome oficial da IQVIA).
+
+### 8.6 Mapa base (1.1)
+
+- OpenFreeMap, gratuito, sem chave, com atribuição exibida. Recebe apenas a região e o zoom visualizados. O endereço é trocado em `src/constants/map.ts`.
+- Se o mapa base ficar indisponível, os marcadores e os bricks continuam visíveis sobre um fundo neutro (sem os rótulos dos bricks).
+
 ---
 
 ## 9. Armazenamento e backup
@@ -455,6 +571,20 @@ Permitir exportar os registros para Excel, preservando os campos disponíveis.
 
 O usuário poderá exportar todos os registros ou apenas os resultados filtrados, conforme a implementação da interface.
 
+**(1.1)** Implementado: "Exportar tudo" (Importações) e "Exportar resultado" (Lojas, respeitando os filtros). O Excel inclui CNPJ e CEP formatados, origem da localização, data de conferência, brick e a coluna ATIVO.
+
+### 9.5 Proteção dos dados (1.1)
+
+- O backup JSON (versão de formato 1) inclui estabelecimentos e histórico de importações. A configuração de geocodificação fica de fora, para que um arquivo recebido não mude o destino dos endereços. Backups antigos continuam sendo aceitos.
+- Na restauração por mesclagem, prevalece o registro mais recente; lojas próprias com código conflitante não são importadas, e isso é mostrado antes da confirmação.
+- O Dashboard mostra o cartão "Proteção dos dados":
+  - data do último backup gerado ("Nunca" se não houver);
+  - alerta quando há alterações depois do último backup ou quando ele tem mais de 7 dias;
+  - situação do armazenamento ("Protegido" ou "Pode ser limpo pelo navegador — mantenha backups");
+  - botão "Gerar backup agora".
+- O app pede ao navegador armazenamento persistente ao abrir, após importar e após gerar backup.
+- Recomendação: backup semanal e depois de cada importação (README).
+
 ---
 
 ## 10. Estrutura de pastas
@@ -489,7 +619,9 @@ geopharma/
 │   │   ├── storage/
 │   │   ├── excel/
 │   │   ├── geocoding/
-│   │   └── export/
+│   │   ├── export/
+│   │   ├── validation/     (1.1) regras, normalização e duplicidades
+│   │   └── bricks/         (1.1) carregamento e ponto-no-polígono
 │   │
 │   ├── hooks/
 │   │
@@ -504,7 +636,9 @@ geopharma/
 │   ├── App.tsx
 │   └── main.tsx
 │
-├── docs/
+├── docs/                    (1.1) AUDITORIA_V1.md
+├── scripts/                 (1.1) build-bricks.mjs e bricks-selecionados.json
+├── data-raw/                (1.1) arquivos brutos, fora do git
 │
 ├── PROJECT_SPEC.md
 ├── README.md
@@ -569,6 +703,7 @@ Não alterar o layout aprovado sem necessidade funcional ou autorização.
 - Não enviar planilhas ou dados comerciais para serviços externos.
 - Quando a geocodificação externa for utilizada, enviar somente as informações necessárias para localizar o endereço.
 - Não incluir dados comerciais em logs desnecessários.
+- **(1.1)** Chamadas de rede do app: os próprios arquivos, o mapa base (OpenFreeMap) e, se configurado, o serviço de geocodificação. Planilhas são lidas no navegador, em um Web Worker.
 
 ### 12.4 Manutenibilidade
 
@@ -696,6 +831,8 @@ Possíveis módulos futuros:
 - Histórico de alterações.
 
 Essas evoluções não deverão antecipar complexidade para a V1.
+
+**(1.1) Itens já identificados e ainda não feitos:** categorias configuráveis pela interface; lint (ESLint); indicador de progresso na validação e na gravação de importações; botão de arquivo no tema escuro; pequenas limpezas de código (auditoria, P8 a P11). Parte da V3 (bricks) foi antecipada como camada de visualização.
 
 ---
 

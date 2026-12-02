@@ -24,6 +24,8 @@ export async function exportExcel(items: Establishment[], suffix: string) {
     Latitude: e.latitude,
     Longitude: e.longitude,
     'Origem da localização': e.locationSource ? LOCATION_LABEL[e.locationSource] : '',
+    'Posição confirmada em': e.locationConfirmedAt ?? '',
+    ATIVO: e.active === false ? 'Não' : 'Sim',
     BRICK_CODIGO: brick?.code ?? '',
     BRICK_NOME: brick?.name ?? '',
     ID: e.id,

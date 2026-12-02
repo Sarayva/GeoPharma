@@ -21,8 +21,31 @@ Para publicar, copie `dist/` para qualquer servidor web estático. Abrir o `inde
 
 - Tudo fica no IndexedDB do navegador, por perfil e por endereço de acesso. Mudar o endereço ou a porta
   em que o app é servido resulta em uma base vazia: faça backup antes e restaure depois.
-- O backup JSON inclui estabelecimentos e histórico de importações. A configuração de geocodificação fica
-  fora, para que um arquivo recebido não mude o destino dos endereços.
+- O backup JSON inclui estabelecimentos (ativos e inativos) e histórico de importações. A configuração de
+  geocodificação fica fora, para que um arquivo recebido não mude o destino dos endereços.
+
+## Backup e restauração
+
+> **Os dados ficam só neste navegador.** Outro computador, outro navegador ou outro perfil não os veem, e
+> limpar os dados de navegação apaga tudo. O backup é a única cópia de segurança.
+
+**Quando gerar:** toda semana e logo depois de cada importação. O cartão "Proteção dos dados", no
+Dashboard, mostra a data do último backup e avisa quando há alterações depois dele ou quando ele tem mais
+de 7 dias. Ele também informa se o navegador protegeu o armazenamento ("Protegido") ou se pode limpá-lo.
+
+**Como gerar:** Dashboard → "Gerar backup agora", ou Importações → "Gerar backup (JSON)". O arquivo
+`geopharma_backup_AAAA-MM-DD_HHMM.json` vai para a pasta de downloads; guarde-o numa pasta de rede ou
+outro local seguro. O app sabe que o backup foi gerado, não onde o arquivo foi guardado.
+
+**Como restaurar:** Importações → "Restaurar backup" → escolha o arquivo. Antes de gravar, o app mostra o
+que vai acontecer e pede confirmação:
+
+| Opção | O que faz | Quando usar |
+|---|---|---|
+| Mesclar | Junta o backup com os dados atuais; em registros presentes nos dois, fica o mais recente | Trazer dados de outro computador ou recuperar registros apagados |
+| Substituir | Apaga os dados atuais e deixa só os do backup (exige marcar "Entendo que…") | Voltar a um estado anterior conhecido ou montar um computador novo |
+
+Na dúvida, gere um backup do estado atual antes de restaurar.
 
 ## Bricks IQVIA
 

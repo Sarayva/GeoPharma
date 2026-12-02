@@ -103,6 +103,12 @@ export function EstablishmentForm({ initial, picked, brands, submitLabel, onPosi
     const sameAsBefore = position && initial.latitude === position.latitude && initial.longitude === position.longitude
     Object.assign(data, position ?? { latitude: null, longitude: null })
     data.locationSource = !position ? null : sameAsBefore && source === 'MANUAL' ? initial.locationSource : source
+    // Posição inalterada mantém a conferência; posição definida à mão é conferida agora;
+    // posição vinda da geocodificação ainda precisa ser conferida.
+    data.locationConfirmedAt = !position ? null
+      : sameAsBefore ? (initial.locationConfirmedAt ?? null)
+      : source === 'MANUAL' ? new Date().toISOString()
+      : null
     return { data, problem: check.kind === 'invalid' ? check.message : '' }
   }
   // Mesmas regras da importação, recalculadas enquanto o usuário digita.

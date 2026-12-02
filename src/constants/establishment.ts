@@ -9,7 +9,7 @@ export const LOCATION_LABEL: Record<LocationSource, string> = {
   COORDINATES: 'Coordenadas informadas',
   GEOCODING: 'Geocodificação do endereço',
   MANUAL: 'Definida manualmente',
-  AUTO_CORRECTED: 'Corrigida automaticamente (conferir)',
+  AUTO_CORRECTED: 'Corrigida automaticamente',
 }
 
 /** Sugestões de categoria. O campo é livre; este é o único lugar a alterar. */
@@ -25,7 +25,7 @@ export const TEXT_FIELDS: TextField[] = [
   'neighborhood', 'city', 'state', 'zipCode', 'notes',
 ]
 
-export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude', string> = {
+export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude' | 'sheetNotes', string> = {
   externalCode: 'Código',
   name: 'Nome',
   brand: 'Bandeira',
@@ -40,10 +40,11 @@ export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude', string> =
   notes: 'Observações',
   latitude: 'Latitude',
   longitude: 'Longitude',
+  sheetNotes: 'Pendências (acrescentar às observações)',
 }
 
 export const EMPTY_DATA: EstablishmentData = {
   externalCode: '', name: '', type: 'COMPETITOR', brand: '', category: '', address: '',
   street: '', number: '', neighborhood: '', city: '', state: '', zipCode: '',
-  latitude: null, longitude: null, locationSource: null, notes: '',
+  latitude: null, longitude: null, locationSource: null, locationConfirmedAt: null, notes: '',
 }

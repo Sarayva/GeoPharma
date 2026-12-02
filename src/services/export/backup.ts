@@ -3,6 +3,7 @@ import type { Establishment, EstablishmentData, ImportRecord } from '../../types
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
+import { getLastBackup, requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
 import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
 
@@ -29,6 +30,9 @@ export async function exportBackup() {
     imports: await db.imports.toArray(),
   }
   download(JSON.stringify(backup, null, 2), `geopharma_backup_${timestamp()}.json`, 'application/json')
+  // O app sabe que o arquivo foi gerado, não onde ele foi guardado.
+  await setLastBackup(backup.generatedAt)
+  await requestPersistence()
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -55,9 +59,11 @@ function parseEstablishment(v: unknown, index: number): Establishment {
     data.latitude = v.latitude as number
     data.longitude = v.longitude as number
     data.locationSource = source === 'GEOCODING' || source === 'MANUAL' || source === 'AUTO_CORRECTED' ? source : 'COORDINATES'
+    data.locationConfirmedAt = isDate(v.locationConfirmedAt) ? v.locationConfirmedAt : null
   }
   // Backups antigos guardavam CNPJ e CEP formatados.
-  return { ...normalizeData(data), id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
+  // Backups anteriores à 1.3.0 não têm o campo: tudo ativo.
+  return { ...normalizeData(data), active: v.active !== false, id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
 }
 
 function isImportRecord(v: unknown): v is ImportRecord {
@@ -127,6 +133,10 @@ export function restoreBackup(backup: Backup, mode: 'merge' | 'replace'): Promis
       await db.establishments.bulkPut([...plan.added, ...plan.updated])
     }
     await db.imports.bulkPut(backup.imports)
-    await db.settings.put({ key: 'lastChange', value: new Date().toISOString() })
+    // O arquivo restaurado é um backup: registra a data dele se for mais recente que a conhecida.
+    // A restauração em si conta como alteração, então o alerta pede um backup novo.
+    const known = await getLastBackup()
+    if (backup.generatedAt && (!known || Date.parse(backup.generatedAt) > Date.parse(known))) await setLastBackup(backup.generatedAt)
+    await touchLastChange()
   })
 }

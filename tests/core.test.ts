@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_DATA } from '../src/constants/establishment'
 import { detectHeader, suggestMapping } from '../src/services/excel/columnMapping'
 import { openWorkbook, sheetToMatrix } from '../src/services/excel/parseWorkbook'
-import { buildImport, mergeRecord, validateRows } from '../src/services/excel/validateImport'
+import { applySheetNote, buildImport, mergeRecord, validateRows } from '../src/services/excel/validateImport'
 import { parseBackup, planMerge } from '../src/services/export/backup'
 import { buildQuery } from '../src/services/geocoding/geocoder'
 import { findBrick, parseBricks } from '../src/services/bricks/bricks'
@@ -14,9 +14,11 @@ import { checkCoordinates } from '../src/utils/coordinates'
 import { canonicalCity, cleanText, formatCnpj, normalizeCode, normalizeData, normalizeZip, parseCoordinate } from '../src/services/validation/normalize'
 import { isValidCnpj, pendenciesOf, recordIssues } from '../src/services/validation/rules'
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
+import { backupStatus } from '../src/services/storage/settings'
+import { migrateV3 } from '../src/services/storage/migrations'
 
 const make = (p: Partial<Establishment>): Establishment => ({
-  ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p,
+  ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p, active: p.active ?? true,
 })
 const sheet = (...rows: string[][]) => rows.map((cells, i) => ({ rowNumber: i + 2, cells }))
 const MAP = { externalCode: 0, name: 1, city: 2, latitude: 3, longitude: 4 }
@@ -146,7 +148,18 @@ describe('validação da importação', () => {
     expect(r[0]).toMatchObject({ actions: ['update', 'skip'], match: { id: 'o' }, duplicate: 'strong' })
     expect(r[1]).toMatchObject({ actions: ['skip'], duplicate: 'strong' })
     // O cadastrado já será atualizado pela linha 2; a repetição só pode ser ignorada.
-    expect(r[1].issues.some((i) => i.message.startsWith('Mesmo CNPJ de'))).toBe(true)
+    expect(r[1].issues.map((i) => i.message)).toContain('Repetição da linha 2 (mesmo CNPJ)')
+  })
+  it('P1: reimportar com linha repetida não deixa nada em "Revisar"', () => {
+    // Cenário da Nissei Av. Brasil 3746: a linha repetida foi ignorada na 1ª importação.
+    const existing = make({ id: 'n', type: 'COMPETITOR', name: 'Nissei – Avenida Brasil, 3746', externalCode: '79430682008450', brand: 'Nissei', street: 'AVENIDA BRASIL', number: '3746', city: 'Maringá', latitude: -23.4207, longitude: -51.9376 })
+    const r = validateRows(sheet(
+      row('79.430.682/0084-50', 'Nissei – Avenida Brasil, 3746', '-23.4207', '-51.9376', 'AVENIDA BRASIL', '3746', 'Nissei'),
+      row('', 'Nissei – Avenida Brasil, 3746 (2)', '-23.4208', '-51.9376', 'Av. Brasil', '3746', 'Nissei'),
+    ), COLS, 'COMPETITOR', [existing])
+    expect(r.map((x) => x.actions[0])).toEqual(['update', 'skip'])
+    expect(r[1].issues.map((i) => i.message)).toContain('Repetição da linha 2 (mesmo endereço)')
+    expect(r.some((x) => x.actions[0] === 'review')).toBe(false)
   })
   it('mesmo endereço ("Av." = "Avenida") é possível duplicidade em Revisar', () => {
     const r = validateRows(sheet(
@@ -240,5 +253,96 @@ describe('bricks', () => {
     expect(applyFilters(items, { ...EMPTY_FILTERS, brick: '1871' }, { brickOf }).map((e) => e.id)).toEqual(['a'])
     expect(applyFilters(items, { ...EMPTY_FILTERS, brick: 'fora' }, { brickOf }).map((e) => e.id)).toEqual(['b'])
     expect(applyFilters(items, EMPTY_FILTERS, { brickOf })).toHaveLength(3)
+  })
+})
+
+describe('proteção dos dados (P2)', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z')
+  it('alerta: nunca houve backup, alterações depois dele, ou mais de 7 dias', () => {
+    expect(backupStatus(null, null, false, now).alert).toBe(null)
+    expect(backupStatus(null, '2026-12-09T00:00:00Z', true, now).alert).toBe('Nenhum backup gerado ainda.')
+    expect(backupStatus('2026-12-09T00:00:00Z', '2026-12-09T10:00:00Z', true, now).alert).toBe('Há alterações depois do último backup.')
+    expect(backupStatus('2026-12-01T00:00:00Z', '2026-11-30T00:00:00Z', true, now).alert).toBe('O último backup tem mais de 7 dias.')
+    expect(backupStatus('2026-12-09T10:00:00Z', '2026-12-09T09:00:00Z', true, now).alert).toBe(null)
+  })
+})
+
+describe('inativação (P4)', () => {
+  it('migração v3 deixa todos ativos e não mexe em quem já tem o campo', () => {
+    const old = { ...make({ name: 'A' }) } as Partial<Establishment>
+    delete old.active
+    migrateV3(old as Establishment)
+    expect(old.active).toBe(true)
+    const off = make({ name: 'B', active: false })
+    migrateV3(off)
+    expect(off.active).toBe(false)
+  })
+  it('filtro Situação: padrão Ativos; Inativos; Todos', () => {
+    const items = [make({ id: 'a', name: 'A' }), make({ id: 'b', name: 'B', active: false })]
+    expect(applyFilters(items, EMPTY_FILTERS).map((e) => e.id)).toEqual(['a'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, status: 'inactive' }).map((e) => e.id)).toEqual(['b'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, status: '' })).toHaveLength(2)
+  })
+  it('importação não reativa e avisa quando corresponde a um inativo', () => {
+    const off = make({ id: 'o', type: 'COMPETITOR', name: 'Fechada', externalCode: '00477061001388', active: false })
+    const [r] = validateRows(sheet(['00.477.061/0013-88', 'Fechada', 'Maringá', '-23.42', '-51.93']), MAP, 'COMPETITOR', [off])
+    expect(r.issues.map((i) => i.code)).toContain('INACTIVE_MATCH')
+    expect(buildImport([r], () => 'update', false).records[0].active).toBe(false)
+  })
+  it('backup antigo, sem o campo, restaura como ativo', () => {
+    const e = { ...make({ name: 'A' }) } as Partial<Establishment>
+    delete e.active
+    const text = JSON.stringify({ app: 'GeoPharma', version: 1, generatedAt: '2026-01-01', establishments: [e] })
+    expect(parseBackup(text).establishments[0].active).toBe(true)
+  })
+})
+
+describe('posição conferida (P5)', () => {
+  const base = { name: 'X', externalCode: '00477061001388', zipCode: '87010000', city: 'Maringá', number: '1', latitude: -23.42, longitude: -51.93 }
+  it('coordenada corrigida avisa até ser conferida', () => {
+    const codes = (p: Partial<Establishment>) => recordIssues(make({ ...base, ...p })).map((i) => i.code)
+    expect(codes({ locationSource: 'AUTO_CORRECTED', locationConfirmedAt: null })).toContain('COORDINATE_CORRECTED')
+    expect(codes({ locationSource: 'AUTO_CORRECTED', locationConfirmedAt: '2026-12-02T10:00:00Z' })).not.toContain('COORDINATE_CORRECTED')
+  })
+  it('importação que troca a coordenada desfaz a conferência', () => {
+    const cur = make({ ...base, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00Z' })
+    const data = { ...EMPTY_DATA, name: 'X', latitude: -24, longitude: -52, locationSource: 'COORDINATES' as const }
+    expect(mergeRecord(cur, data, false).locationConfirmedAt).toBe('2026-12-01T00:00:00Z')
+    expect(mergeRecord(cur, data, true).locationConfirmedAt).toBe(null)
+  })
+  it('backup preserva a data de conferência', () => {
+    const e = make({ ...base, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00.000Z' })
+    const text = JSON.stringify({ app: 'GeoPharma', version: 1, generatedAt: '2026-12-02', establishments: [e] })
+    expect(parseBackup(text).establishments[0].locationConfirmedAt).toBe('2026-12-01T00:00:00.000Z')
+  })
+})
+
+describe('pendências da planilha (P6)', () => {
+  const COLS = { ...MAP, notes: 5, sheetNotes: 6 }
+  const NOTE = 'CNPJ ausente | Coordenada corrigida automaticamente (separador decimal/sinal perdido) – conferir no mapa'
+  it('PENDENCIAS é reconhecida e associada às observações', () => {
+    expect(suggestMapping(['NOME', 'OBSERVACOES', 'PENDENCIAS'])).toMatchObject({ name: 0, notes: 1, sheetNotes: 2 })
+  })
+  it('acrescenta com prefixo, marca coordenada corrigida e não repete ao reimportar', () => {
+    const date = new Date(2026, 11, 2)
+    const created = applySheetNote({ ...EMPTY_DATA, name: 'A', notes: 'obs antiga', latitude: -23.4, longitude: -51.9, locationSource: 'COORDINATES' }, NOTE, date)
+    expect(created.notes).toBe(`obs antiga\n[Importação 02/12/2026] ${NOTE}`)
+    expect(created.locationSource).toBe('AUTO_CORRECTED')
+    const again = applySheetNote(created, NOTE, new Date(2026, 11, 9))
+    expect(again.notes).toBe(created.notes)
+  })
+  it('posição já conferida não volta para a fila', () => {
+    const ok = applySheetNote({ ...EMPTY_DATA, name: 'A', latitude: -23.4, longitude: -51.9, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00Z' }, NOTE)
+    expect(ok.locationSource).toBe('MANUAL')
+  })
+  it('na atualização, observações existentes são mantidas', () => {
+    const cur = make({ id: 'c', type: 'COMPETITOR', name: 'Drogamais X', externalCode: '', street: 'Rua A', number: '1', city: 'Maringá', notes: 'visitada em 2025', latitude: -23.42, longitude: -51.93 })
+    const rows = sheet(['', 'Drogamais X', 'Maringá', '-23.42', '-51.93', '', NOTE].map(String))
+    const [r] = validateRows(rows.map((x) => ({ ...x, cells: [...x.cells.slice(0, 5), '', NOTE, 'Rua A', '1'] })), { ...COLS, street: 7, number: 8 }, 'COMPETITOR', [cur])
+    expect(r.actions[0]).toBe('update')
+    const [saved] = buildImport([r], () => 'update', false).records
+    expect(saved.notes.startsWith('visitada em 2025\n[Importação ')).toBe(true)
+    expect(saved.locationSource).toBe('AUTO_CORRECTED')
+    expect(r.issues.map((i) => i.code)).toContain('COORDINATE_CORRECTED')
   })
 })

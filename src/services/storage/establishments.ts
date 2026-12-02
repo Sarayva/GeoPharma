@@ -2,6 +2,7 @@ import type { Establishment, EstablishmentData, ImportRecord, Position } from '.
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from './db'
+import { touchLastChange } from './settings'
 
 /** crypto.randomUUID só existe em HTTPS/localhost; servidores internos podem usar HTTP. */
 export function newId(): string {
@@ -12,11 +13,11 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-const touch = () => db.settings.put({ key: 'lastChange', value: new Date().toISOString() })
+const touch = touchLastChange
 
 export function buildEstablishment(data: EstablishmentData): Establishment {
   const now = new Date().toISOString()
-  return { ...data, id: newId(), createdAt: now, updatedAt: now }
+  return { ...data, active: true, id: newId(), createdAt: now, updatedAt: now }
 }
 
 async function assertUniqueCode(code: string, ignoreId?: string) {
@@ -50,6 +51,16 @@ export function updateEstablishment(id: string, changes: Partial<EstablishmentDa
   })
 }
 
+/** Inativa ou reativa sem apagar o registro. */
+export function setActive(id: string, active: boolean): Promise<void> {
+  return db.transaction('rw', db.establishments, db.settings, async () => {
+    const current = await db.establishments.get(id)
+    if (!current) throw new Error('O registro não existe mais.')
+    await db.establishments.put({ ...current, active, updatedAt: new Date().toISOString() })
+    await touch()
+  })
+}
+
 export function deleteEstablishment(id: string): Promise<void> {
   return db.transaction('rw', db.establishments, db.settings, async () => {
     await db.establishments.delete(id)
@@ -63,7 +74,7 @@ export function setGeocodedPosition(id: string, position: Position): Promise<boo
     const current = await db.establishments.get(id)
     if (!current || isValidPosition(current.latitude, current.longitude)) return false
     await db.establishments.put({
-      ...current, ...position, locationSource: 'GEOCODING', updatedAt: new Date().toISOString(),
+      ...current, ...position, locationSource: 'GEOCODING', locationConfirmedAt: null, updatedAt: new Date().toISOString(),
     })
     await touch()
     return true

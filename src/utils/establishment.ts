@@ -27,3 +27,6 @@ export function countCities(items: Establishment[]): number {
 }
 
 export const isUnlocated = (e: Establishment) => getPosition(e) === null
+
+/** Registros antigos sem o campo contam como ativos. */
+export const isActive = (e: Pick<Establishment, 'active'>) => e.active !== false

@@ -58,7 +58,7 @@ function coordinateIssues(e: EstablishmentData): Issue[] {
       field: 'latitude',
     }]
   }
-  if (e.locationSource === 'AUTO_CORRECTED')
+  if (e.locationSource === 'AUTO_CORRECTED' && !e.locationConfirmedAt)
     return [{ code: 'COORDINATE_CORRECTED', level: 'WARNING', message: 'Coordenada corrigida automaticamente – conferir no mapa', field: 'latitude' }]
   return []
 }
