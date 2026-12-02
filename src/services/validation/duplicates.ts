@@ -94,7 +94,8 @@ export function findDuplicates(rows: CandidateRow[], existing: Establishment[], 
   }
   for (const e of existing) if (e.type === type) register(e, { name: e.name, existing: e, rowNumber: 0 })
 
-  const claimed = new Set<string>()
+  // Registro gravado -> linha da planilha que vai atualizá-lo.
+  const claimedBy = new Map<string, number>()
   return rows.map((row) => {
     if (!row.eligible) return null
     const e = row.data
@@ -107,32 +108,43 @@ export function findDuplicates(rows: CandidateRow[], existing: Establishment[], 
     // CNPJs diferentes e preenchidos indicam estabelecimentos diferentes.
     const codesDiffer = (r: Ref | undefined) => Boolean(r?.existing && code && codeKey(r.existing.externalCode) && codeKey(r.existing.externalCode) !== code)
 
-    if (sameCode?.existing)
+    // Motivo em minúsculas, reaproveitado na mensagem de repetição.
+    let reason = ''
+    if (sameCode?.existing) {
+      reason = 'mesmo CNPJ'
       finding = { kind: 'strong', match: sameCode.existing, message: `Mesmo CNPJ de ${describe(sameCode)}`, actions: ['update', 'skip'] }
-    else if (sameCode)
+    } else if (sameCode) {
+      reason = 'mesmo CNPJ'
       finding = { kind: 'strong', match: null, message: `Mesmo CNPJ de ${describe(sameCode)}`, actions: type === 'OWN' ? ['skip'] : ['skip', 'create'] }
-    else if (sameIdentity?.existing && !codesDiffer(sameIdentity))
+    } else if (sameIdentity?.existing && !codesDiffer(sameIdentity)) {
+      reason = 'mesmo nome e endereço'
       finding = { kind: 'strong', match: sameIdentity.existing, message: `Mesmo nome e endereço de ${describe(sameIdentity)}`, actions: ['update', 'skip', 'create'] }
-    else {
+    } else {
       const near = type === 'COMPETITOR' ? nearby.find(e, () => true) : null
       const ref = sameAddress ?? near?.ref
       if (ref) {
-        const reason = sameAddress ? 'Mesmo endereço de' : `Mesma bandeira a ${Math.round(near!.meters)} m de`
+        reason = sameAddress ? 'mesmo endereço' : `mesma bandeira a ${Math.round(near!.meters)} m`
         finding = {
           kind: 'possible',
           match: ref.existing,
-          message: `Possível duplicidade: ${reason} ${describe(ref)}`,
+          message: `Possível duplicidade: ${reason.charAt(0).toUpperCase() + reason.slice(1)} de ${describe(ref)}`,
           actions: ref.existing ? ['review', 'update', 'create', 'skip'] : ['review', 'create', 'skip'],
         }
       }
     }
 
-    // Um registro gravado só pode ser atualizado por uma linha.
+    // Um registro gravado só pode ser atualizado por uma linha. Se uma linha anterior da
+    // mesma planilha já vai atualizá-lo, esta é uma repetição dentro da planilha: Ignorar.
     if (finding?.match) {
-      if (claimed.has(finding.match.id)) {
-        finding.actions = finding.actions.filter((a) => a !== 'update')
-        if (finding.kind === 'strong') finding.actions = ['skip', ...finding.actions.filter((a) => a !== 'skip')]
-      } else if (finding.actions.includes('update')) claimed.add(finding.match.id)
+      const claimer = claimedBy.get(finding.match.id)
+      if (claimer !== undefined)
+        finding = {
+          kind: 'strong',
+          match: null,
+          message: `Repetição da linha ${claimer} (${reason})`,
+          actions: type === 'OWN' ? ['skip'] : ['skip', 'create'],
+        }
+      else if (finding.actions.includes('update')) claimedBy.set(finding.match.id, row.rowNumber)
     }
     register(e, { name: e.name, existing: null, rowNumber: row.rowNumber })
     return finding

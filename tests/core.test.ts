@@ -146,7 +146,18 @@ describe('validação da importação', () => {
     expect(r[0]).toMatchObject({ actions: ['update', 'skip'], match: { id: 'o' }, duplicate: 'strong' })
     expect(r[1]).toMatchObject({ actions: ['skip'], duplicate: 'strong' })
     // O cadastrado já será atualizado pela linha 2; a repetição só pode ser ignorada.
-    expect(r[1].issues.some((i) => i.message.startsWith('Mesmo CNPJ de'))).toBe(true)
+    expect(r[1].issues.map((i) => i.message)).toContain('Repetição da linha 2 (mesmo CNPJ)')
+  })
+  it('P1: reimportar com linha repetida não deixa nada em "Revisar"', () => {
+    // Cenário da Nissei Av. Brasil 3746: a linha repetida foi ignorada na 1ª importação.
+    const existing = make({ id: 'n', type: 'COMPETITOR', name: 'Nissei – Avenida Brasil, 3746', externalCode: '79430682008450', brand: 'Nissei', street: 'AVENIDA BRASIL', number: '3746', city: 'Maringá', latitude: -23.4207, longitude: -51.9376 })
+    const r = validateRows(sheet(
+      row('79.430.682/0084-50', 'Nissei – Avenida Brasil, 3746', '-23.4207', '-51.9376', 'AVENIDA BRASIL', '3746', 'Nissei'),
+      row('', 'Nissei – Avenida Brasil, 3746 (2)', '-23.4208', '-51.9376', 'Av. Brasil', '3746', 'Nissei'),
+    ), COLS, 'COMPETITOR', [existing])
+    expect(r.map((x) => x.actions[0])).toEqual(['update', 'skip'])
+    expect(r[1].issues.map((i) => i.message)).toContain('Repetição da linha 2 (mesmo endereço)')
+    expect(r.some((x) => x.actions[0] === 'review')).toBe(false)
   })
   it('mesmo endereço ("Av." = "Avenida") é possível duplicidade em Revisar', () => {
     const r = validateRows(sheet(
