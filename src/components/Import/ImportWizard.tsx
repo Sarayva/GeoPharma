@@ -103,7 +103,9 @@ export function ImportWizard({ items }: { items: Establishment[] }) {
     setStep('done')
   })
 
-  const toWrite = review.filter((r) => actionOf(r) !== 'skip').length
+  const toWrite = review.filter((r) => actionOf(r) === 'create' || actionOf(r) === 'update').length
+  // Possíveis duplicidades precisam de decisão explícita antes de confirmar.
+  const awaitingReview = review.filter((r) => actionOf(r) === 'review').length
   const updatesWithCoordinates = review.some(
     (r) => actionOf(r) === 'update' && r.data.latitude !== null && r.match?.latitude != null,
   )
@@ -207,7 +209,8 @@ export function ImportWizard({ items }: { items: Establishment[] }) {
           <div className="actions end">
             <button onClick={restart}>Cancelar</button>
             <button onClick={() => setStep('columns')}>Voltar</button>
-            <button className="primary" disabled={busy || toWrite === 0} onClick={confirm}>
+            {awaitingReview > 0 && <span className="muted">Revise {plural(awaitingReview, 'linha', 'linhas')} para continuar.</span>}
+            <button className="primary" disabled={busy || toWrite === 0 || awaitingReview > 0} onClick={confirm}>
               Importar {plural(toWrite, 'registro', 'registros')}
             </button>
           </div>

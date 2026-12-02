@@ -5,6 +5,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), 
 
 ## [Não lançado]
 
+## [1.2.0] - 2026-12-02
+
+### Adicionado
+
+- Regras de validação centralizadas (`src/services/validation/`), usadas na importação e na edição. As pendências são calculadas a partir do registro e somem quando o campo é corrigido.
+- Níveis de pendência: erro (não importa), bloqueante (importa, fora do mapa) e aviso.
+- Avisos de CNPJ ausente ou com dígito inválido, CEP ausente, sem 8 dígitos ou fora da faixa da cidade, número ausente e coordenada idêntica a outro registro.
+- Correção automática de coordenadas com separador decimal perdido ou sinal positivo, marcada como "Corrigida automaticamente" até ser confirmada no mapa ("Confirmar posição").
+- Possíveis duplicidades (mesmo endereço, mesma bandeira a menos de 80 m) ficam em "Revisar" e impedem confirmar a importação até a decisão.
+- Selo de pendências e filtro "Só com pendências" em Lojas, pendências nos detalhes e no formulário, e indicador "Registros com pendências" no Dashboard.
+
+### Alterado
+
+- CNPJ e CEP passam a ser gravados só com dígitos e exibidos formatados; cidades do PR com a grafia oficial do IBGE. Os dados já gravados são convertidos ao abrir a nova versão.
+- Coordenadas fora do Paraná continuam gravadas, mas não aparecem no mapa.
+- Duplicidade por CNPJ (ou mesmo nome e endereço) com registro já gravado agora tem "Atualizar existente" como padrão.
+
 ## [1.1.0] - 2026-12-02
 
 ### Adicionado

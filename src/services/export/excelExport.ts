@@ -2,6 +2,7 @@ import { FIELD_LABEL, LOCATION_LABEL, TEXT_FIELDS, TYPE_LABEL } from '../../cons
 import type { Establishment } from '../../types/establishment'
 import { getPosition } from '../../utils/coordinates'
 import { findBrick, loadBricks } from '../bricks/bricks'
+import { formatCnpj, formatZip } from '../validation/normalize'
 import { download, timestamp } from './download'
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -19,7 +20,7 @@ export async function exportExcel(items: Establishment[], suffix: string) {
     const brick = bricks && p ? findBrick(bricks, p.latitude, p.longitude) : null
     return {
     Tipo: TYPE_LABEL[e.type],
-    ...Object.fromEntries(TEXT_FIELDS.map((f) => [FIELD_LABEL[f], e[f]])),
+    ...Object.fromEntries(TEXT_FIELDS.map((f) => [FIELD_LABEL[f], f === 'externalCode' ? formatCnpj(e[f]) : f === 'zipCode' ? formatZip(e[f]) : e[f]])),
     Latitude: e.latitude,
     Longitude: e.longitude,
     'Origem da localização': e.locationSource ? LOCATION_LABEL[e.locationSource] : '',

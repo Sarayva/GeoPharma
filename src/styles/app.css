@@ -70,7 +70,12 @@ a.tile:hover { border-color: var(--accent); }
 .notice .actions { margin: 6px 0 0; }
 .badge { padding: 2px 7px; border-radius: 4px; background: var(--warning-soft); color: var(--warning); font-weight: 600; font-size: 12px; }
 .issue { color: var(--warning); }
-.issue.error { color: var(--danger); font-weight: 600; }
+.issue.error, .issue.blocking { color: var(--danger); font-weight: 600; }
+.badge.severe { background: var(--danger-soft); color: var(--danger); }
+.name-cell .badge, .details h2 .badge { font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.pendencies { padding: 8px 10px; border-radius: var(--radius); background: var(--warning-soft); margin: 6px 0; }
+.pendencies strong { display: block; font-size: 12px; color: var(--warning); margin-bottom: 2px; }
+select.needs-review { border-color: var(--warning); background: var(--warning-soft); color: var(--warning); font-weight: 600; }
 .empty { padding: 32px; text-align: center; color: var(--muted); border: 1px dashed var(--control-line); border-radius: 8px; }
 .drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px; margin-bottom: 10px; border: 1px dashed var(--control-line); border-radius: 8px; background: var(--bg); text-align: center; }
 .table-wrap { overflow: auto; max-height: 65vh; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }

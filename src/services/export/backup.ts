@@ -1,8 +1,9 @@
 import { EMPTY_DATA, TEXT_FIELDS } from '../../constants/establishment'
 import type { Establishment, EstablishmentData, ImportRecord } from '../../types/establishment'
-import { getPosition } from '../../utils/coordinates'
+import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
+import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
 
 export const BACKUP_VERSION = 1
@@ -48,13 +49,15 @@ function parseEstablishment(v: unknown, index: number): Establishment {
     if (typeof value !== 'string') return fail(`com campo "${f}" inválido`)
     data[f] = value
   }
-  const position = getPosition(v as unknown as Establishment)
-  if (position) {
+  // Coordenadas fora da área de atuação também são restauradas (ficam com pendência).
+  if (isValidPosition(v.latitude, v.longitude)) {
     const source = v.locationSource
-    Object.assign(data, position)
-    data.locationSource = source === 'GEOCODING' || source === 'MANUAL' ? source : 'COORDINATES'
+    data.latitude = v.latitude as number
+    data.longitude = v.longitude as number
+    data.locationSource = source === 'GEOCODING' || source === 'MANUAL' || source === 'AUTO_CORRECTED' ? source : 'COORDINATES'
   }
-  return { ...data, id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
+  // Backups antigos guardavam CNPJ e CEP formatados.
+  return { ...normalizeData(data), id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
 }
 
 function isImportRecord(v: unknown): v is ImportRecord {

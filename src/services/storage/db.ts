@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { Establishment, ImportRecord, Position } from '../../types/establishment'
+import { normalizeData } from '../validation/normalize'
 
 export interface Setting {
   key: string
@@ -26,6 +27,12 @@ class GeoPharmaDB extends Dexie {
       imports: 'id, importedAt',
       geocodeCache: 'key',
     })
+    // v2: CNPJ e CEP passam a ser gravados só com dígitos; cidades com grafia oficial.
+    this.version(2).upgrade((tx) =>
+      tx.table('establishments').toCollection().modify((e: Establishment) => {
+        Object.assign(e, normalizeData(e))
+      }),
+    )
   }
 }
 

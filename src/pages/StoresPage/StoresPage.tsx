@@ -6,6 +6,9 @@ import { DeleteDialog } from '../../components/Store/DeleteDialog'
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
 import { useBrands } from '../../hooks/useBrands'
 import { useBricks } from '../../hooks/useBricks'
+import { usePendencies } from '../../hooks/usePendencies'
+import { IssueBadge } from '../../components/Common/IssueList'
+import { formatCnpj } from '../../services/validation/normalize'
 import { exportExcel } from '../../services/export/excelExport'
 import { updateEstablishment } from '../../services/storage/establishments'
 import type { Establishment } from '../../types/establishment'
@@ -30,11 +33,14 @@ export function StoresPage({ items, filters, onFilters }: Props) {
   const [error, setError] = useState('')
   const brands = useBrands(items)
   const { bricks, brickOf } = useBricks(items)
+  const { issuesOf } = usePendencies(items)
 
+  // Atalhos vindos do Dashboard e do mapa: #/lojas?sem-local e #/lojas?pendencias
   useEffect(() => {
     const open = () => {
-      if (!location.hash.endsWith('?sem-local')) return
-      onFilters({ ...EMPTY_FILTERS, location: 'missing' })
+      if (location.hash.endsWith('?sem-local')) onFilters({ ...EMPTY_FILTERS, location: 'missing' })
+      else if (location.hash.endsWith('?pendencias')) onFilters({ ...EMPTY_FILTERS, pending: 'yes' })
+      else return
       history.replaceState(null, '', '#/lojas')
     }
     open()
@@ -43,8 +49,8 @@ export function StoresPage({ items, filters, onFilters }: Props) {
   }, [onFilters])
 
   const rows = useMemo(
-    () => applyFilters(items, filters, brickOf).sort((a, b) => compareText(a.name, b.name)),
-    [items, filters, brickOf],
+    () => applyFilters(items, filters, { brickOf, issuesOf }).sort((a, b) => compareText(a.name, b.name)),
+    [items, filters, brickOf, issuesOf],
   )
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(pageIndex, pages - 1)
@@ -80,8 +86,8 @@ export function StoresPage({ items, filters, onFilters }: Props) {
                 const p = getPosition(e)
                 return (
                   <tr key={e.id}>
-                    <td>{e.externalCode || '—'}</td>
-                    <td><span className="name-cell"><TypeMark type={e.type} label={false} />{e.name}</span></td>
+                    <td className="nowrap">{formatCnpj(e.externalCode) || '—'}</td>
+                    <td><span className="name-cell"><TypeMark type={e.type} label={false} />{e.name}<IssueBadge issues={issuesOf(e)} /></span></td>
                     <td>{e.brand || '—'}</td>
                     <td>{displayAddress(e) || '—'}</td>
                     <td>{[e.city, e.state].filter(Boolean).join(' - ') || '—'}</td>

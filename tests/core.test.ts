@@ -11,6 +11,8 @@ import bricksFile from '../public/data/bricks_fsp.geojson?raw'
 import selectionFile from '../scripts/bricks-selecionados.json?raw'
 import type { Establishment } from '../src/types/establishment'
 import { checkCoordinates } from '../src/utils/coordinates'
+import { canonicalCity, cleanText, formatCnpj, normalizeCode, normalizeData, normalizeZip, parseCoordinate } from '../src/services/validation/normalize'
+import { isValidCnpj, pendenciesOf, recordIssues } from '../src/services/validation/rules'
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
 
 const make = (p: Partial<Establishment>): Establishment => ({
@@ -19,12 +21,77 @@ const make = (p: Partial<Establishment>): Establishment => ({
 const sheet = (...rows: string[][]) => rows.map((cells, i) => ({ rowNumber: i + 2, cells }))
 const MAP = { externalCode: 0, name: 1, city: 2, latitude: 3, longitude: 4 }
 
-describe('coordenadas', () => {
+describe('coordenadas digitadas (formato)', () => {
   it.each([
-    ['-23.55', '-46.63', 'ok'], ['-23,55', '-46,63', 'ok'], ['', '', 'empty'], ['-23.5', '', 'invalid'],
-    ['0', '0', 'invalid'], ['-46.63', '-23.55', 'invalid'], ['-23550520', '-46633308', 'invalid'],
-    ['abc', '1', 'invalid'], ['48.85', '2.35', 'invalid'],
+    ['-23.55', '-51.9', 'ok'], ['-23,55', '-51,9', 'ok'], ['', '', 'empty'], ['-23.5', '', 'invalid'],
+    ['0', '0', 'invalid'], ['abc', '1', 'invalid'],
   ])('%s / %s => %s', (a, b, kind) => expect(checkCoordinates(a, b).kind).toBe(kind))
+})
+
+describe('regras de validação', () => {
+  const codes = (e: Partial<Establishment>) => recordIssues(normalizeData(make({ name: 'X', ...e }))).map((i) => i.code)
+  const IN_PR = { latitude: -23.42, longitude: -51.93, locationSource: 'COORDINATES' as const }
+
+  it('CNPJ válido e com dígito inválido', () => {
+    expect(isValidCnpj(normalizeCode('00.477.061/0013-88'))).toBe(true)
+    expect(codes({ externalCode: '00.477.061/0013-88' })).not.toContain('CNPJ_INVALID')
+    expect(codes({ externalCode: '79.430.681/0248-11' })).toContain('CNPJ_INVALID')
+    expect(codes({ externalCode: '' })).toContain('CNPJ_MISSING')
+  })
+  it('CNPJ guarda só dígitos e recupera zeros perdidos pelo Excel', () => {
+    expect(normalizeCode('00.477.061/0013-88')).toBe('00477061001388')
+    expect(normalizeCode('0.477.061/0049-99')).toBe('00477061004999')
+    expect(isValidCnpj(normalizeCode('00477061/0029-45'))).toBe(true)
+    expect(formatCnpj('00477061001388')).toBe('00.477.061/0013-88')
+    expect(normalizeCode('LJ-12')).toBe('LJ-12')
+  })
+  it.each(['86990-00', '873010-000'])('CEP %s sem 8 dígitos', (zip) => {
+    expect(codes({ zipCode: zip, city: 'Marialva' })).toContain('CEP_INVALID')
+  })
+  it('CEP fora da faixa da cidade; cidade fora da tabela não avisa', () => {
+    expect(codes({ zipCode: '87050-671', city: 'Mandaguari' })).toContain('CEP_OUT_OF_RANGE')
+    expect(codes({ zipCode: '86975-000', city: 'MANDAGUARI' })).not.toContain('CEP_OUT_OF_RANGE')
+    expect(codes({ zipCode: '95012-080', city: 'Porto Rico' })).toContain('CEP_OUT_OF_RANGE')
+    expect(codes({ zipCode: '80010-000', city: 'Curitiba' })).not.toContain('CEP_OUT_OF_RANGE')
+    expect(normalizeZip('87.050-671')).toBe('87050671')
+  })
+  it('número ausente e município ausente', () => {
+    expect(codes({ number: '' })).toContain('NUMBER_MISSING')
+    expect(codes({ number: 'Lt 51', city: 'Tapejara' })).not.toContain('NUMBER_MISSING')
+  })
+  it('sem coordenadas e fora do Paraná são bloqueantes', () => {
+    expect(recordIssues(make({ name: 'X' })).find((i) => i.code === 'NO_COORDINATES')?.level).toBe('BLOCKING')
+    const sp = recordIssues(make({ name: 'X', latitude: -23.55, longitude: -46.63 }))
+    expect(sp.find((i) => i.code === 'OUTSIDE_AREA')).toMatchObject({ level: 'BLOCKING', message: 'Coordenada fora do Paraná' })
+    expect(recordIssues(make({ name: 'X', latitude: -51.93, longitude: -23.42 }))[0].message).toBe('Latitude e longitude parecem invertidas')
+    expect(codes(IN_PR)).not.toContain('NO_COORDINATES')
+  })
+  it('separador decimal perdido: -2345129546321420 -> -23.45129546321420, com aviso', () => {
+    const p = parseCoordinate('-2345129546321420', 'lat')
+    expect(p.corrected).toBe(true)
+    expect(p.value).toBeCloseTo(-23.4512954632142, 12)
+    expect(parseCoordinate('-5193456', 'lng')).toMatchObject({ value: -51.93456, corrected: true })
+  })
+  it('sinal positivo no PR: 23.41 -> -23.41, com aviso', () => {
+    expect(parseCoordinate('23.41', 'lat')).toEqual({ value: -23.41, corrected: true })
+    expect(parseCoordinate('-51,93', 'lng')).toEqual({ value: -51.93, corrected: false })
+    expect(codes({ ...IN_PR, locationSource: 'AUTO_CORRECTED' })).toContain('COORDINATE_CORRECTED')
+  })
+  it('cidade com grafia oficial, comparada sem acento', () => {
+    expect(canonicalCity('PARANAVAI')).toBe('Paranavaí')
+    expect(canonicalCity('Marialva ')).toBe('Marialva')
+    expect(canonicalCity('  paiçandu')).toBe('Paiçandu')
+    expect(canonicalCity('SÃO PAULO')).toBe('São Paulo')
+    expect(cleanText('  Av.   Brasil  ')).toBe('Av. Brasil')
+  })
+  it('coordenada idêntica com endereço diferente', () => {
+    const a = make({ id: 'a', name: 'A', street: 'Av. Paraná', number: '863', ...IN_PR })
+    const b = make({ id: 'b', name: 'B', street: 'Av. Distrito Federal', number: '1326', ...IN_PR })
+    const c = make({ id: 'c', name: 'C', street: 'Avenida Paraná', number: '863', ...IN_PR })
+    const p = pendenciesOf([a, b])
+    expect(p.get('a')!.map((i) => i.message)).toContain('Coordenada idêntica a B – provável cópia')
+    expect(pendenciesOf([a, c]).get('a')!.map((i) => i.code)).not.toContain('IDENTICAL_COORDINATE')
+  })
 })
 
 describe('leitura de planilhas', () => {
@@ -54,29 +121,66 @@ describe('leitura de planilhas', () => {
 })
 
 describe('validação da importação', () => {
-  it('nome ausente bloqueia; falta de coordenada e município não', () => {
+  // Colunas: código, nome, cidade, lat, lng, logradouro, número, bandeira
+  const COLS = { ...MAP, street: 5, number: 6, brand: 7 }
+  const row = (code: string, name: string, lat = '-23.42', lng = '-51.93', street = 'Av. Brasil', num = '100', brand = 'Rede') =>
+    [code, name, 'Maringá', lat, lng, street, num, brand]
+  const VALID = '00.477.061/0013-88'
+  const VALID2 = '00477061000144'
+
+  it('nome ausente impede a importação; sem coordenadas importa com bloqueio', () => {
     const [a, b] = validateRows(sheet(['1', '', 'X', '', ''], ['2', 'B', '', '', '']), MAP, 'OWN', [])
     expect(a.actions).toEqual(['skip'])
+    expect(a.issues[0]).toMatchObject({ level: 'ERROR', message: 'Nome ausente' })
     expect(b.actions[0]).toBe('create')
-    expect(b.issues.map((i) => i.message)).toEqual(['Município ausente', 'Sem coordenadas'])
+    expect(b.issues[0]).toMatchObject({ level: 'BLOCKING', message: 'Sem latitude/longitude' })
   })
-  it('código repetido na planilha e já cadastrado', () => {
-    const own = make({ id: 'o', type: 'OWN', externalCode: 'a1', name: 'Velha' })
-    const r = validateRows(sheet(['A1', 'N', 'X', '', ''], ['A1', 'M', 'X', '', '']), MAP, 'OWN', [own])
-    expect(r[0]).toMatchObject({ actions: ['skip', 'update'], match: { id: 'o' } })
-    expect(r[1]).toMatchObject({ actions: ['skip'], duplicate: true })
+  it('coordenada com separador perdido é corrigida e marcada para conferência', () => {
+    const [r] = validateRows(sheet(row(VALID, 'A', '-2345129546321420', '-5193456')), COLS, 'COMPETITOR', [])
+    expect(r.data).toMatchObject({ longitude: -51.93456, locationSource: 'AUTO_CORRECTED' })
+    expect(r.issues.map((i) => i.message)).toContain('Coordenada corrigida automaticamente – conferir no mapa')
   })
-  it('concorrente duplicado exige decisão, ignorando acentos e caixa', () => {
-    const c = make({ id: 'c', name: 'FARMÁCIA Zé', city: 'São Paulo' })
-    const r = validateRows(sheet(['', 'farmacia ze', 'SAO PAULO', '', ''], ['', 'Nova', 'X', '', ''], ['', 'Nova', 'X', '', '']), MAP, 'COMPETITOR', [c])
-    expect(r.map((x) => x.actions[0])).toEqual(['skip', 'create', 'skip'])
-    expect(buildImport(r, (x) => x.actions[0], false)).toMatchObject({ created: 1, skipped: 2 })
+  it('mesmo CNPJ: já cadastrado -> Atualizar; repetido na planilha -> Ignorar', () => {
+    const own = make({ id: 'o', type: 'OWN', externalCode: '00477061001388', name: 'Velha' })
+    const r = validateRows(sheet(row(VALID, 'N'), row('00477061001388', 'M', '-23.5', '-51.8', 'Rua X', '9')), COLS, 'OWN', [own])
+    expect(r[0]).toMatchObject({ actions: ['update', 'skip'], match: { id: 'o' }, duplicate: 'strong' })
+    expect(r[1]).toMatchObject({ actions: ['skip'], duplicate: 'strong' })
+    // O cadastrado já será atualizado pela linha 2; a repetição só pode ser ignorada.
+    expect(r[1].issues.some((i) => i.message.startsWith('Mesmo CNPJ de'))).toBe(true)
+  })
+  it('mesmo endereço ("Av." = "Avenida") é possível duplicidade em Revisar', () => {
+    const r = validateRows(sheet(
+      row('', 'Nissei Brasil', '-23.42', '-51.93', 'AVENIDA BRASIL', '3746', 'Nissei'),
+      row('', 'Nissei Av Brasil', '-23.43', '-51.94', 'Av. Brasil', '3746', 'Nissei'),
+    ), COLS, 'COMPETITOR', [])
+    expect(r[1]).toMatchObject({ duplicate: 'possible', actions: ['review', 'create', 'skip'] })
+    expect(r[1].issues.map((i) => i.message)).toContain('Possível duplicidade: Mesmo endereço de Nissei Brasil (linha 2)')
+  })
+  it('mesma bandeira a menos de 80 m é possível duplicidade; outra bandeira não', () => {
+    const existing = make({ id: 'd', type: 'COMPETITOR', name: 'Droga Raia 1245', brand: 'Droga Raia', street: 'R. Getúlio Vargas', number: '1245', city: 'Paranavaí', latitude: -23.08022967, longitude: -52.46177557 })
+    const r = validateRows(sheet(
+      row('', 'Droga Raia 1201', '-23.08018817', '-52.46179428', 'R. Getúlio Vargas', '1201', 'Droga Raia'),
+      row('', 'Outra', '-23.08018817', '-52.46179428', 'R. Getúlio Vargas', '1301', 'Nissei'),
+    ), COLS, 'COMPETITOR', [existing])
+    expect(r[0]).toMatchObject({ duplicate: 'possible', match: { id: 'd' }, actions: ['review', 'update', 'create', 'skip'] })
+    expect(r[0].issues.some((i) => /Mesma bandeira a \d+ m de Droga Raia 1245 \(já cadastrado\)/.test(i.message))).toBe(true)
+    expect(r[1].duplicate).toBe(null)
+  })
+  it('lojas próprias não são comparadas por proximidade', () => {
+    const r = validateRows(sheet(row(VALID, 'A', '-23.42', '-51.93', 'Rua A', '1', ''), row(VALID2, 'B', '-23.42001', '-51.93001', 'Rua B', '2', '')), COLS, 'OWN', [])
+    expect(r[1].duplicate).toBe(null)
+  })
+  it('reimportar concorrente sem CNPJ oferece Atualizar existente', () => {
+    const existing = make({ id: 'e', type: 'COMPETITOR', name: 'Drogamais Carmen', street: 'AV. CARMEN MIRANDA', number: '1660', city: 'Maringá', brand: 'Drogamais', latitude: -23.46, longitude: -51.91 })
+    const [r] = validateRows(sheet(row('', 'DROGAMAIS CARMEN', '-23.46', '-51.91', 'Avenida Carmen Miranda', '1660', 'Drogamais')), COLS, 'COMPETITOR', [existing])
+    expect(r).toMatchObject({ duplicate: 'strong', actions: ['update', 'skip', 'create'], match: { id: 'e' } })
+    expect(buildImport([r], (x) => x.actions[0], false)).toMatchObject({ created: 0, updated: 1 })
   })
   it('atualização preserva coordenadas e campos vazios salvo autorização', () => {
-    const cur = make({ name: 'A', brand: 'B', latitude: -23, longitude: -46, locationSource: 'MANUAL' })
-    const data = { ...EMPTY_DATA, name: 'N', latitude: -22, longitude: -47, locationSource: 'COORDINATES' as const }
+    const cur = make({ name: 'A', brand: 'B', latitude: -23, longitude: -51, locationSource: 'MANUAL' })
+    const data = { ...EMPTY_DATA, name: 'N', latitude: -24, longitude: -52, locationSource: 'COORDINATES' as const }
     expect(mergeRecord(cur, data, false)).toMatchObject({ name: 'N', brand: 'B', latitude: -23, locationSource: 'MANUAL' })
-    expect(mergeRecord(cur, data, true)).toMatchObject({ latitude: -22, locationSource: 'COORDINATES' })
+    expect(mergeRecord(cur, data, true)).toMatchObject({ latitude: -24, locationSource: 'COORDINATES' })
   })
 })
 
@@ -129,12 +233,12 @@ describe('bricks', () => {
   it('filtro por brick e "fora dos bricks"; sem coordenadas não entra', () => {
     const items = [
       make({ id: 'a', name: 'A', latitude: -23.08, longitude: -52.4604 }),
-      make({ id: 'b', name: 'B', latitude: -23.55, longitude: -46.63 }),
+      make({ id: 'b', name: 'B', latitude: -25.43, longitude: -49.27 }), // Curitiba: no PR, fora dos bricks
       make({ id: 'c', name: 'C' }),
     ]
     const brickOf = (e: Establishment) => (e.latitude === null ? null : findBrick(bricks, e.latitude, e.longitude!))
-    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: '1871' }, brickOf).map((e) => e.id)).toEqual(['a'])
-    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: 'fora' }, brickOf).map((e) => e.id)).toEqual(['b'])
-    expect(applyFilters(items, EMPTY_FILTERS, brickOf)).toHaveLength(3)
+    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: '1871' }, { brickOf }).map((e) => e.id)).toEqual(['a'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: 'fora' }, { brickOf }).map((e) => e.id)).toEqual(['b'])
+    expect(applyFilters(items, EMPTY_FILTERS, { brickOf })).toHaveLength(3)
   })
 })

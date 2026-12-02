@@ -1,5 +1,5 @@
 import type { EstablishmentData, Position } from '../../types/establishment'
-import { isInBrazil, isValidPosition, roundCoordinate } from '../../utils/coordinates'
+import { isInOperatingArea, isValidPosition, roundCoordinate } from '../../utils/coordinates'
 import { normalize } from '../../utils/text'
 import { db } from '../storage/db'
 import { getGeocodingSettings } from '../storage/settings'
@@ -91,7 +91,7 @@ export async function geocode(address: Address, signal?: AbortSignal): Promise<P
   const lng = Number(best?.lon)
   const precise = best && (best.place_rank ?? 30) >= MIN_PLACE_RANK
   const position =
-    precise && isValidPosition(lat, lng) && isInBrazil(lat, lng)
+    precise && isValidPosition(lat, lng) && isInOperatingArea(lat, lng)
       ? { latitude: roundCoordinate(lat), longitude: roundCoordinate(lng) }
       : null
   await db.geocodeCache.put({ key, position })

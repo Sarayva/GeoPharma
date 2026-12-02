@@ -9,6 +9,8 @@ import { EstablishmentDetails } from '../../components/Store/EstablishmentDetail
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
 import { useBrands } from '../../hooks/useBrands'
 import { useBricks } from '../../hooks/useBricks'
+import { usePendencies } from '../../hooks/usePendencies'
+import { formatCnpj } from '../../services/validation/normalize'
 import type { Theme } from '../../hooks/useTheme'
 import { brickTitle, findBrick } from '../../services/bricks/bricks'
 import { updateEstablishment } from '../../services/storage/establishments'
@@ -42,7 +44,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
 
   const brands = useBrands(items)
   const { bricks, brickOf } = useBricks(items)
-  const filtered = useMemo(() => applyFilters(items, filters, brickOf), [items, filters, brickOf])
+  const { issuesOf } = usePendencies(items)
+  const filtered = useMemo(() => applyFilters(items, filters, { brickOf }), [items, filters, brickOf])
   const visible = useMemo(() => filtered.filter((e) => layers[e.type]), [filtered, layers])
   const selected = items.find((e) => e.id === selectedId) ?? null
 
@@ -156,12 +159,18 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
         <button className="icon-button panel-close" aria-label="Fechar detalhes" onClick={() => setSelectedId(null)}>
           <Icon name="close" />
         </button>
-        <EstablishmentDetails item={selected} brick={brickText(getPosition(selected))} />
+        <EstablishmentDetails item={selected} brick={brickText(getPosition(selected))} issues={issuesOf(selected)} />
         <div className="actions">
+          {selected.locationSource === 'AUTO_CORRECTED' && getPosition(selected) && (
+            <button title="A posição corrigida está certa no mapa" onClick={() => updateEstablishment(selected.id, { locationSource: 'COORDINATES' }).catch((e) => setError(errorMessage(e)))}>
+              Confirmar posição
+            </button>
+          )}
           <button className="primary" onClick={() => reset('edit', getPosition(selected))}>Editar</button>
           <button onClick={() => { reset('place', getPosition(selected)); setFocus(getPosition(selected)) }}>Ajustar posição</button>
           <button className="danger-text" onClick={() => setDeleting(true)}>Excluir</button>
         </div>
+        {error && <p className="notice error" role="alert">{error}</p>}
       </>
     )
 
@@ -187,7 +196,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
               {filtered.slice(0, 20).map((e) => (
                 <li key={e.id}>
                   <button disabled={mode !== 'view'} onClick={() => { setSelectedId(e.id); setFocus(getPosition(e)) }}>
-                    {e.name}<small>{[e.externalCode, e.city].filter(Boolean).join(' · ')}</small>
+                    {e.name}<small>{[formatCnpj(e.externalCode), e.city].filter(Boolean).join(' · ')}</small>
                   </button>
                 </li>
               ))}
