@@ -22,12 +22,14 @@ export interface Establishment {
   longitude: number | null
   locationSource: LocationSource | null
   notes: string
+  /** false = inativado: fica fora do mapa e das contagens, mas não é apagado. */
+  active: boolean
   createdAt: string
   updatedAt: string
 }
 
 /** Dados editáveis: tudo que não é controlado pelo armazenamento. */
-export type EstablishmentData = Omit<Establishment, 'id' | 'createdAt' | 'updatedAt'>
+export type EstablishmentData = Omit<Establishment, 'id' | 'createdAt' | 'updatedAt' | 'active'>
 
 export type TextField =
   | 'externalCode' | 'name' | 'brand' | 'category' | 'address' | 'street' | 'number'

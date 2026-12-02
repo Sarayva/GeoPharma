@@ -1,5 +1,5 @@
 import type { Establishment, EstablishmentType } from '../types/establishment'
-import { isUnlocated, cityKey } from './establishment'
+import { isActive, isUnlocated, cityKey } from './establishment'
 import { compareText, normalize } from './text'
 
 export interface Filters {
@@ -14,12 +14,14 @@ export interface Filters {
   brick: string
   /** 'yes': só registros com pendências. */
   pending: '' | 'yes'
+  /** Situação: ativos (padrão), inativos ou '' para todos. */
+  status: '' | 'active' | 'inactive'
 }
 
 export const OUTSIDE_BRICKS = 'fora'
 
 export const EMPTY_FILTERS: Filters = {
-  query: '', type: '', state: '', city: '', brand: '', category: '', location: '', brick: '', pending: '',
+  query: '', type: '', state: '', city: '', brand: '', category: '', location: '', brick: '', pending: '', status: 'active',
 }
 
 /** Brick do estabelecimento (derivado das coordenadas), quando os bricks estão carregados. */
@@ -46,6 +48,7 @@ export function applyFilters(items: Establishment[], f: Filters, { brickOf, issu
   return items.filter(
     (e) =>
       brickMatches(e) &&
+      (!f.status || isActive(e) === (f.status === 'active')) &&
       (!f.type || e.type === f.type) &&
       (!f.state || normalize(e.state) === f.state) &&
       (!f.city || cityKey(e) === f.city) &&

@@ -72,6 +72,8 @@ export function validateRows(
     }
     const dup = duplicates[i]
     if (dup) issues.push({ code: dup.kind === 'strong' ? 'DUPLICATE' : 'POSSIBLE_DUPLICATE', level: 'WARNING', message: dup.message })
+    if (dup?.match && dup.match.active === false)
+      issues.push({ code: 'INACTIVE_MATCH', level: 'WARNING', message: 'Corresponde a um registro inativo (continuará inativo)' })
     return {
       rowNumber: r.rowNumber,
       data,

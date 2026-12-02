@@ -3,7 +3,7 @@ import { formatCnpj, formatZip } from '../../services/validation/normalize'
 import type { Issue } from '../../services/validation/rules'
 import type { Establishment } from '../../types/establishment'
 import { formatPosition, getPosition, isValidPosition } from '../../utils/coordinates'
-import { displayAddress } from '../../utils/establishment'
+import { displayAddress, isActive } from '../../utils/establishment'
 import { formatDateTime } from '../../utils/text'
 import { IssueBadge, IssueList } from '../Common/IssueList'
 import { TypeMark } from '../Common/TypeMark'
@@ -40,7 +40,8 @@ export function EstablishmentDetails({ item, brick, issues }: Props) {
   return (
     <div className="details">
       <TypeMark type={item.type} />
-      <h2>{item.name} <IssueBadge issues={issues} /></h2>
+      <h2>{item.name} {!isActive(item) && <span className="badge muted-badge">Inativo</span>} <IssueBadge issues={issues} /></h2>
+      {!isActive(item) && <p className="muted">Inativo: não aparece no mapa nem nas contagens.</p>}
       {issues.length > 0 && (
         <div className="pendencies">
           <IssueList issues={issues} />

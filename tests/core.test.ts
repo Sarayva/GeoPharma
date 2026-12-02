@@ -15,9 +15,10 @@ import { canonicalCity, cleanText, formatCnpj, normalizeCode, normalizeData, nor
 import { isValidCnpj, pendenciesOf, recordIssues } from '../src/services/validation/rules'
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
 import { backupStatus } from '../src/services/storage/settings'
+import { migrateV3 } from '../src/services/storage/migrations'
 
 const make = (p: Partial<Establishment>): Establishment => ({
-  ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p,
+  ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p, active: p.active ?? true,
 })
 const sheet = (...rows: string[][]) => rows.map((cells, i) => ({ rowNumber: i + 2, cells }))
 const MAP = { externalCode: 0, name: 1, city: 2, latitude: 3, longitude: 4 }
@@ -263,5 +264,35 @@ describe('proteção dos dados (P2)', () => {
     expect(backupStatus('2026-12-09T00:00:00Z', '2026-12-09T10:00:00Z', true, now).alert).toBe('Há alterações depois do último backup.')
     expect(backupStatus('2026-12-01T00:00:00Z', '2026-11-30T00:00:00Z', true, now).alert).toBe('O último backup tem mais de 7 dias.')
     expect(backupStatus('2026-12-09T10:00:00Z', '2026-12-09T09:00:00Z', true, now).alert).toBe(null)
+  })
+})
+
+describe('inativação (P4)', () => {
+  it('migração v3 deixa todos ativos e não mexe em quem já tem o campo', () => {
+    const old = { ...make({ name: 'A' }) } as Partial<Establishment>
+    delete old.active
+    migrateV3(old as Establishment)
+    expect(old.active).toBe(true)
+    const off = make({ name: 'B', active: false })
+    migrateV3(off)
+    expect(off.active).toBe(false)
+  })
+  it('filtro Situação: padrão Ativos; Inativos; Todos', () => {
+    const items = [make({ id: 'a', name: 'A' }), make({ id: 'b', name: 'B', active: false })]
+    expect(applyFilters(items, EMPTY_FILTERS).map((e) => e.id)).toEqual(['a'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, status: 'inactive' }).map((e) => e.id)).toEqual(['b'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, status: '' })).toHaveLength(2)
+  })
+  it('importação não reativa e avisa quando corresponde a um inativo', () => {
+    const off = make({ id: 'o', type: 'COMPETITOR', name: 'Fechada', externalCode: '00477061001388', active: false })
+    const [r] = validateRows(sheet(['00.477.061/0013-88', 'Fechada', 'Maringá', '-23.42', '-51.93']), MAP, 'COMPETITOR', [off])
+    expect(r.issues.map((i) => i.code)).toContain('INACTIVE_MATCH')
+    expect(buildImport([r], () => 'update', false).records[0].active).toBe(false)
+  })
+  it('backup antigo, sem o campo, restaura como ativo', () => {
+    const e = { ...make({ name: 'A' }) } as Partial<Establishment>
+    delete e.active
+    const text = JSON.stringify({ app: 'GeoPharma', version: 1, generatedAt: '2026-01-01', establishments: [e] })
+    expect(parseBackup(text).establishments[0].active).toBe(true)
   })
 })

@@ -13,9 +13,10 @@ import { usePendencies } from '../../hooks/usePendencies'
 import { formatCnpj } from '../../services/validation/normalize'
 import type { Theme } from '../../hooks/useTheme'
 import { brickTitle, findBrick } from '../../services/bricks/bricks'
-import { updateEstablishment } from '../../services/storage/establishments'
+import { setActive, updateEstablishment } from '../../services/storage/establishments'
 import type { Establishment, Position } from '../../types/establishment'
 import { formatPosition, getPosition } from '../../utils/coordinates'
+import { isActive } from '../../utils/establishment'
 import { applyFilters, EMPTY_FILTERS, type Filters } from '../../utils/filters'
 import { errorMessage, formatNumber } from '../../utils/text'
 
@@ -168,6 +169,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
           )}
           <button className="primary" onClick={() => reset('edit', getPosition(selected))}>Editar</button>
           <button onClick={() => { reset('place', getPosition(selected)); setFocus(getPosition(selected)) }}>Ajustar posição</button>
+          <button onClick={() => setActive(selected.id, !isActive(selected)).catch((e) => setError(errorMessage(e)))}>{isActive(selected) ? 'Inativar' : 'Reativar'}</button>
           <button className="danger-text" onClick={() => setDeleting(true)}>Excluir</button>
         </div>
         {error && <p className="notice error" role="alert">{error}</p>}

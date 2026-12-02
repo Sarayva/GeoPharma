@@ -17,7 +17,7 @@ const touch = touchLastChange
 
 export function buildEstablishment(data: EstablishmentData): Establishment {
   const now = new Date().toISOString()
-  return { ...data, id: newId(), createdAt: now, updatedAt: now }
+  return { ...data, active: true, id: newId(), createdAt: now, updatedAt: now }
 }
 
 async function assertUniqueCode(code: string, ignoreId?: string) {
@@ -47,6 +47,16 @@ export function updateEstablishment(id: string, changes: Partial<EstablishmentDa
     if (current.type === 'OWN' && changes.externalCode !== undefined)
       await assertUniqueCode(changes.externalCode, id)
     await db.establishments.put({ ...current, ...changes, updatedAt: new Date().toISOString() })
+    await touch()
+  })
+}
+
+/** Inativa ou reativa sem apagar o registro. */
+export function setActive(id: string, active: boolean): Promise<void> {
+  return db.transaction('rw', db.establishments, db.settings, async () => {
+    const current = await db.establishments.get(id)
+    if (!current) throw new Error('O registro não existe mais.')
+    await db.establishments.put({ ...current, active, updatedAt: new Date().toISOString() })
     await touch()
   })
 }

@@ -4,7 +4,7 @@ import { canGeocode, geocode, NOMINATIM_PUBLIC } from '../../services/geocoding/
 import { setGeocodedPosition } from '../../services/storage/establishments'
 import { getGeocodingSettings, saveGeocodingSettings } from '../../services/storage/settings'
 import type { Establishment } from '../../types/establishment'
-import { isUnlocated } from '../../utils/establishment'
+import { isActive, isUnlocated } from '../../utils/establishment'
 import { errorMessage, plural } from '../../utils/text'
 
 /** Interrompe o lote após falhas seguidas do serviço, em vez de insistir. */
@@ -20,7 +20,7 @@ export function GeocodingPanel({ items }: { items: Establishment[] }) {
 
   useEffect(() => () => controller.current?.abort(), [])
 
-  const unlocated = items.filter(isUnlocated)
+  const unlocated = items.filter((e) => isActive(e) && isUnlocated(e))
   const pending = unlocated.filter(canGeocode)
   const value = endpoint ?? settings?.endpoint ?? ''
   const enabled = Boolean(settings?.endpoint)

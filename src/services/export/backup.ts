@@ -61,7 +61,8 @@ function parseEstablishment(v: unknown, index: number): Establishment {
     data.locationSource = source === 'GEOCODING' || source === 'MANUAL' || source === 'AUTO_CORRECTED' ? source : 'COORDINATES'
   }
   // Backups antigos guardavam CNPJ e CEP formatados.
-  return { ...normalizeData(data), id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
+  // Backups anteriores à 1.3.0 não têm o campo: tudo ativo.
+  return { ...normalizeData(data), active: v.active !== false, id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
 }
 
 function isImportRecord(v: unknown): v is ImportRecord {

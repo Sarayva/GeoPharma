@@ -1,14 +1,17 @@
 import { usePendencies } from '../../hooks/usePendencies'
 import type { Establishment } from '../../types/establishment'
-import { countCities, isUnlocated } from '../../utils/establishment'
-import { formatNumber } from '../../utils/text'
+import { countCities, isActive, isUnlocated } from '../../utils/establishment'
+import { formatNumber, plural } from '../../utils/text'
 import { DataProtectionCard } from '../../components/Common/DataProtectionCard'
 import { TypeMark } from '../../components/Common/TypeMark'
 
-export function DashboardPage({ items }: { items: Establishment[] }) {
+export function DashboardPage({ items: all }: { items: Establishment[] }) {
+  // Inativos ficam fora das contagens.
+  const items = all.filter(isActive)
+  const inactive = all.length - items.length
   const own = items.filter((e) => e.type === 'OWN').length
   const missing = items.filter(isUnlocated).length
-  const { withPendencies } = usePendencies(items)
+  const { withPendencies } = usePendencies(all)
   return (
     <div className="page">
       <h1>Dashboard</h1>
@@ -19,14 +22,15 @@ export function DashboardPage({ items }: { items: Establishment[] }) {
         <a className={missing ? 'tile attention' : 'tile'} href="#/lojas?sem-local"><span>Sem coordenadas</span><strong>{formatNumber(missing)}</strong><span>{missing ? 'registros a localizar' : 'todos localizados'}</span></a>
         <a className={withPendencies ? 'tile attention' : 'tile'} href="#/lojas?pendencias"><span>Registros com pendências</span><strong data-testid="pendencies">{formatNumber(withPendencies)}</strong><span>{withPendencies ? 'a revisar' : 'nenhuma pendência'}</span></a>
       </div>
-      {items.length === 0 && (
+      {inactive > 0 && <p className="muted" data-testid="inactive">{plural(inactive, 'registro inativo', 'registros inativos')} fora das contagens. <a href="#/lojas?inativos">Ver inativos</a></p>}
+      {all.length === 0 && (
         <section className="card">
           <h2>Comece pela sua rede</h2>
           <p>Importe a planilha de lojas próprias. Depois, adicione concorrentes por planilha ou clicando no mapa.</p>
           <a className="button primary" href="#/importacoes">Importar planilha</a>
         </section>
       )}
-      <DataProtectionCard hasData={items.length > 0} />
+      <DataProtectionCard hasData={all.length > 0} />
     </div>
   )
 }

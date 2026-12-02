@@ -10,10 +10,10 @@ import { usePendencies } from '../../hooks/usePendencies'
 import { IssueBadge } from '../../components/Common/IssueList'
 import { formatCnpj } from '../../services/validation/normalize'
 import { exportExcel } from '../../services/export/excelExport'
-import { updateEstablishment } from '../../services/storage/establishments'
+import { setActive, updateEstablishment } from '../../services/storage/establishments'
 import type { Establishment } from '../../types/establishment'
 import { formatPosition, getPosition } from '../../utils/coordinates'
-import { displayAddress } from '../../utils/establishment'
+import { displayAddress, isActive } from '../../utils/establishment'
 import { applyFilters, EMPTY_FILTERS, type Filters } from '../../utils/filters'
 import { compareText, errorMessage, plural } from '../../utils/text'
 
@@ -40,6 +40,7 @@ export function StoresPage({ items, filters, onFilters }: Props) {
     const open = () => {
       if (location.hash.endsWith('?sem-local')) onFilters({ ...EMPTY_FILTERS, location: 'missing' })
       else if (location.hash.endsWith('?pendencias')) onFilters({ ...EMPTY_FILTERS, pending: 'yes' })
+      else if (location.hash.endsWith('?inativos')) onFilters({ ...EMPTY_FILTERS, type: '', status: 'inactive' })
       else return
       history.replaceState(null, '', '#/lojas')
     }
@@ -85,9 +86,9 @@ export function StoresPage({ items, filters, onFilters }: Props) {
               {rows.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map((e) => {
                 const p = getPosition(e)
                 return (
-                  <tr key={e.id}>
+                  <tr key={e.id} className={isActive(e) ? undefined : 'inactive'}>
                     <td className="nowrap">{formatCnpj(e.externalCode) || '—'}</td>
-                    <td><span className="name-cell"><TypeMark type={e.type} label={false} />{e.name}<IssueBadge issues={issuesOf(e)} /></span></td>
+                    <td><span className="name-cell"><TypeMark type={e.type} label={false} />{e.name}{!isActive(e) && <span className="badge muted-badge">Inativo</span>}<IssueBadge issues={issuesOf(e)} /></span></td>
                     <td>{e.brand || '—'}</td>
                     <td>{displayAddress(e) || '—'}</td>
                     <td>{[e.city, e.state].filter(Boolean).join(' - ') || '—'}</td>
@@ -96,6 +97,7 @@ export function StoresPage({ items, filters, onFilters }: Props) {
                       <a className="link" href={`#/mapa?id=${encodeURIComponent(e.id)}${p ? '' : '&posicionar'}`}>{p ? 'Mapa' : 'Posicionar'}</a>
                       {p && <a className="link" href={`#/mapa?id=${encodeURIComponent(e.id)}&posicionar`}>Corrigir local</a>}
                       <button className="link" onClick={() => setEditing(e)}>Editar</button>
+                      <button className="link" onClick={() => setActive(e.id, !isActive(e)).catch((err) => setError(errorMessage(err)))}>{isActive(e) ? 'Inativar' : 'Reativar'}</button>
                       <button className="link danger-text" onClick={() => setDeleting(e)}>Excluir</button>
                     </td>
                   </tr>
