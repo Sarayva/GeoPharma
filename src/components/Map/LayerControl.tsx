@@ -14,13 +14,16 @@ interface Props {
   /** Quantidade de bricks; null enquanto carregam ou se falharem. */
   brickCount: number | null
   onEditIcons: () => void
+  /** Redes de concorrentes escondidas no mapa. */
+  hiddenBrands: Set<string>
+  onHiddenBrands: (s: Set<string>) => void
 }
 
 const LAYERS: EstablishmentType[] = ['OWN', 'COMPETITOR']
 const NAMES = { OWN: 'Rede própria', COMPETITOR: 'Concorrentes' }
 
 /** Camadas, legenda e contagens do resultado filtrado. */
-export function LayerControl({ filtered, visible, onChange, brickCount, onEditIcons }: Props) {
+export function LayerControl({ filtered, visible, onChange, brickCount, onEditIcons, hiddenBrands, onHiddenBrands }: Props) {
   const located = filtered.filter((e) => !isUnlocated(e))
   const missing = filtered.length - located.length
   // Legenda por rede dos concorrentes visíveis, da maior para a menor.
@@ -32,6 +35,13 @@ export function LayerControl({ filtered, visible, onChange, brickCount, onEditIc
       brands.set(brandKey(e), b)
     }
   const legend = [...brands.values()].sort((a, b) => b.count - a.count || compareText(brandName(a.sample), brandName(b.sample)))
+  const toggleBrand = (key: string, show: boolean) => {
+    const next = new Set(hiddenBrands)
+    if (show) next.delete(key)
+    else next.add(key)
+    onHiddenBrands(next)
+  }
+  const shownCount = legend.filter(({ sample }) => !hiddenBrands.has(brandKey(sample))).length
   return (
     <fieldset className="layers">
       <legend>Camadas</legend>
@@ -44,11 +54,23 @@ export function LayerControl({ filtered, visible, onChange, brickCount, onEditIc
         </label>
       ))}
       {visible.COMPETITOR && legend.length > 0 && (
-        <ul className="brand-legend">
-          {legend.map(({ sample, count }) => (
-            <li key={brandKey(sample)}><BrandMark item={sample} size={16} /><span>{brandName(sample)}</span><b>{formatNumber(count)}</b></li>
-          ))}
-        </ul>
+        <div className="brand-legend">
+          {legend.map(({ sample, count }) => {
+            const key = brandKey(sample)
+            return (
+              <label key={key} className="check">
+                <input type="checkbox" checked={!hiddenBrands.has(key)} onChange={(e) => toggleBrand(key, e.target.checked)} />
+                <BrandMark item={sample} size={16} /><span>{brandName(sample)}</span><b>{formatNumber(count)}</b>
+              </label>
+            )
+          })}
+          {legend.length > 1 && (
+            <span className="brand-toggles">
+              <button className="link" disabled={shownCount === legend.length} onClick={() => onHiddenBrands(new Set())}>Todas</button>
+              <button className="link" disabled={shownCount === 0} onClick={() => onHiddenBrands(new Set(legend.map(({ sample }) => brandKey(sample))))}>Nenhuma</button>
+            </span>
+          )}
+        </div>
       )}
       <button className="link" onClick={onEditIcons}>Personalizar ícones das redes</button>
       {brickCount !== null && (

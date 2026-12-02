@@ -16,6 +16,7 @@ import { StoreSales } from '../../components/Sales/StoreSales'
 import { useSales, useSalesView } from '../../hooks/useSales'
 import { useBrandIcons } from '../../hooks/useBrandIcons'
 import { BrandIconsDialog } from '../../components/Map/BrandIconsDialog'
+import { brandKey } from '../../services/icons/brandIcons'
 import type { SalesPeriod } from '../../types/sales'
 import type { Rings } from '../../components/Map/radiusLayers'
 import type { AnalysisConfig } from '../../constants/analysis'
@@ -46,6 +47,8 @@ type Mode = 'view' | 'place' | 'add' | 'edit'
 
 export default function MapPage({ items, theme, filters, onFilters, params, analysisConfig, salesPeriod, onSalesPeriod }: Props) {
   const [layers, setLayers] = useState<LayerVisibility>({ OWN: true, COMPETITOR: true, BRICKS: true })
+  // Redes de concorrentes escondidas na legenda (chave da rede).
+  const [hiddenBrands, setHiddenBrands] = useState<Set<string>>(new Set())
   const [panelOpen, setPanelOpen] = useState(() => innerWidth > 800)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // Brick aberto no painel lateral (clique no brick, fora dos marcadores).
@@ -68,7 +71,10 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
   const sales = useSales(items)
   const salesView = useSalesView(sales, salesPeriod)
   const filtered = useMemo(() => applyFilters(items, filters, { brickOf }), [items, filters, brickOf])
-  const visible = useMemo(() => filtered.filter((e) => layers[e.type]), [filtered, layers])
+  const visible = useMemo(
+    () => filtered.filter((e) => layers[e.type] && !(e.type === 'COMPETITOR' && hiddenBrands.has(brandKey(e)))),
+    [filtered, layers, hiddenBrands],
+  )
   const selected = items.find((e) => e.id === selectedId) ?? null
   const { byStore } = useCompetition(items, analysisConfig)
   const analysis = selected?.type === 'OWN' ? byStore.get(selected.id) : undefined
@@ -242,6 +248,7 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
       {panelOpen && (
         <aside className="map-panel filters" aria-label="Filtros">
           <LayerControl filtered={filtered} visible={layers} brickCount={bricks?.length ?? null} onEditIcons={() => setEditingIcons(true)}
+            hiddenBrands={hiddenBrands} onHiddenBrands={setHiddenBrands}
             onChange={(v) => { setLayers(v); if (!v.BRICKS) setBrickCode(null) }} />
           <FilterFields items={items} filters={filters} onChange={onFilters} bricks={bricks} showType />
           <button onClick={() => onFilters(EMPTY_FILTERS)}>Limpar filtros</button>
