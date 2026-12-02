@@ -102,6 +102,12 @@ Colunas obrigatórias: Filial, Mês/Ano (ou Mês e Ano), Venda Líquida, Qtde Cl
 - Clique em um brick no mapa: painel com contagens e vendas FSP do brick no período, comparadas.
 - Regras em `src/services/sales/` (funções puras, com testes). Vendas e ligações entram no backup.
 
+## Ícones das redes
+
+Mapa › Filtros › "Personalizar ícones das redes": cor e sigla ou logotipo por rede (todas as lojas próprias são a rede
+FSP). Sem personalização, cada concorrente recebe cor e sigla automáticas e estáveis. O logotipo é convertido em PNG
+96 × 96 e fica no navegador (entra no backup). Regras em `src/services/icons/brandIcons.ts`.
+
 ## Rede
 
 | Destino | O que é enviado |

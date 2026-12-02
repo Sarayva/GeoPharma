@@ -216,11 +216,34 @@ describe('novidades (CHANGELOG)', () => {
     const { parseChangelog } = await import('../src/utils/changelog')
     const { default: md } = await import('../CHANGELOG.md?raw')
     const releases = parseChangelog(md)
-    expect(releases[0]).toMatchObject({ version: '1.4.0', date: '2026-12-02' })
+    const { version } = (await import('../package.json')).default
+    // A primeira versão com data no CHANGELOG é a do package.json (a exibida no topo).
+    expect(releases.find((r) => r.date)?.version).toBe(version)
+    expect(releases.find((r) => r.version === '1.4.0')?.date).toBe('2026-12-02')
     expect(releases.map((r) => r.version)).toContain('1.0.0')
-    expect(releases[0].sections.map((s) => s.title)).toEqual(['Adicionado', 'Alterado'])
+    expect(releases.find((r) => r.version === '1.4.0')!.sections.map((s) => s.title)).toEqual(['Adicionado', 'Alterado'])
     expect(parseChangelog('# T\n\n## [2.0.0] - 2027-01-01\n\nIntro.\n\n### Corrigido\n\n- Item\n  continua\n')).toEqual([
       { version: '2.0.0', date: '2027-01-01', intro: ['Intro.'], sections: [{ title: 'Corrigido', items: ['Item continua'] }] },
     ])
+  })
+})
+
+describe('ícones das redes', () => {
+  it('sigla automática e chave da rede', async () => {
+    const { defaultLabel, brandKey, OWN_KEY, NO_BRAND_KEY, defaultIcon } = await import('../src/services/icons/brandIcons')
+    expect(['Droga Raia', 'São João', 'Nissei', 'Pacheco', 'Panvel', 'Drogamais', 'Farmácia Bom Preço'].map(defaultLabel))
+      .toEqual(['DR', 'SJ', 'NS', 'PC', 'PN', 'DR', 'BP'])
+    expect(brandKey({ type: 'OWN', brand: 'Qualquer' })).toBe(OWN_KEY)
+    expect(brandKey({ type: 'COMPETITOR', brand: ' Droga  Raia ' })).toBe('droga raia')
+    expect(brandKey({ type: 'COMPETITOR', brand: '' })).toBe(NO_BRAND_KEY)
+    // A cor automática não muda entre execuções.
+    expect(defaultIcon('nissei', 'Nissei')).toEqual(defaultIcon('nissei', 'Nissei'))
+  })
+  it('valida o que vem do armazenamento ou do backup; contraste do texto', async () => {
+    const { sanitizeIcons, inkFor } = await import('../src/services/icons/brandIcons')
+    expect(sanitizeIcons({ a: { color: '#112233', label: 'ABCD', logo: 'data:image/png;base64,x' }, b: { color: 'red', label: 'X' }, c: { color: '#112233', label: 'Y', logo: 'javascript:1' } }))
+      .toEqual({ a: { color: '#112233', label: 'ABC', logo: 'data:image/png;base64,x' }, c: { color: '#112233', label: 'Y' } })
+    expect(inkFor('#0b7a66')).toBe('#ffffff')
+    expect(inkFor('#f2a600')).toBe('#16252d')
   })
 })

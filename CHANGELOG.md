@@ -3,6 +3,15 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com
 [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [1.5.0] - 2026-12-02
+
+### Adicionado
+
+- Ícones das redes: cor e sigla (automáticas, editáveis) ou logotipo para cada rede, inclusive a FSP. A forma continua indicando o tipo (loja própria redonda, concorrente em losango). Editor em Mapa › Filtros › "Personalizar ícones das redes".
+- Legenda por rede no painel de camadas do mapa, com a contagem de cada uma; o mesmo ícone aparece em Lojas e nos detalhes.
+- Backup inclui os ícones das redes.
+- Publicação automática no GitHub Pages a cada envio para a main (testes e build).
+
 ## [1.4.0] - 2026-12-02
 
 Análise de concorrência (início da V3) e vendas por filial (V2).

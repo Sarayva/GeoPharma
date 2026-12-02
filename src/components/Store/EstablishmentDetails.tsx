@@ -1,4 +1,4 @@
-import { LOCATION_LABEL } from '../../constants/establishment'
+import { LOCATION_LABEL, TYPE_LABEL } from '../../constants/establishment'
 import { formatCnpj, formatZip } from '../../services/validation/normalize'
 import type { Issue } from '../../services/validation/rules'
 import type { Establishment } from '../../types/establishment'
@@ -6,7 +6,7 @@ import { formatPosition, getPosition, isValidPosition } from '../../utils/coordi
 import { displayAddress, isActive } from '../../utils/establishment'
 import { formatDate, formatDateTime } from '../../utils/text'
 import { IssueBadge, IssueList } from '../Common/IssueList'
-import { TypeMark } from '../Common/TypeMark'
+import { BrandMark } from '../Common/BrandMark'
 
 interface Props {
   item: Establishment
@@ -40,7 +40,7 @@ export function EstablishmentDetails({ item, brick, issues }: Props) {
   ]
   return (
     <div className="details">
-      <TypeMark type={item.type} />
+      <span className="type-mark"><BrandMark item={item} size={18} />{TYPE_LABEL[item.type]}</span>
       <h2>{item.name} {!isActive(item) && <span className="badge muted-badge">Inativo</span>} <IssueBadge issues={issues} /></h2>
       {!isActive(item) && <p className="muted">Inativo: não aparece no mapa nem nas contagens.</p>}
       {issues.length > 0 && (

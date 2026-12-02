@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AppLayout } from './components/Layout/AppLayout'
 import { useEstablishments } from './hooks/useEstablishments'
+import { BrandIconsContext, useBrandIconsSource } from './hooks/useBrandIcons'
 import { useRoute } from './hooks/useRoute'
 import { useTheme } from './hooks/useTheme'
 import { requestPersistence } from './services/storage/settings'
@@ -19,6 +20,7 @@ export function App() {
   const route = useRoute()
   const [theme, toggleTheme] = useTheme()
   const { items, loading, error } = useEstablishments()
+  const brandIcons = useBrandIconsSource()
   // Mantidos aqui para sobreviver à troca de tela.
   const [mapFilters, setMapFilters] = useState<Filters>(EMPTY_FILTERS)
   const [storeFilters, setStoreFilters] = useState<Filters>({ ...EMPTY_FILTERS, type: 'OWN' })
@@ -47,8 +49,10 @@ export function App() {
   else page = <DashboardPage items={items} analysisConfig={analysisConfig} salesPeriod={salesPeriod} />
 
   return (
-    <AppLayout page={route.page} theme={theme} onToggleTheme={toggleTheme}>
-      <Suspense fallback={<p className="page muted">Carregando…</p>}>{page}</Suspense>
-    </AppLayout>
+    <BrandIconsContext.Provider value={brandIcons}>
+      <AppLayout page={route.page} theme={theme} onToggleTheme={toggleTheme}>
+        <Suspense fallback={<p className="page muted">Carregando…</p>}>{page}</Suspense>
+      </AppLayout>
+    </BrandIconsContext.Provider>
   )
 }

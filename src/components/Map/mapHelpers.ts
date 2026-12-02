@@ -14,7 +14,8 @@ export const blankStyle = (theme: Theme): StyleSpecification => ({
   layers: [{ id: 'bg', type: 'background', paint: { 'background-color': theme === 'dark' ? '#1b252b' : '#e9eef0' } }],
 })
 
-export function toGeoJSON(items: Establishment[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+/** `icon`: id da imagem do marcador (ícone da rede); sem ele, o símbolo padrão do tipo. */
+export function toGeoJSON(items: Establishment[], icon: (e: Establishment) => string = (e) => e.type): GeoJSON.FeatureCollection<GeoJSON.Point> {
   const features: GeoJSON.Feature<GeoJSON.Point>[] = []
   for (const e of items) {
     const p = getPosition(e)
@@ -22,7 +23,7 @@ export function toGeoJSON(items: Establishment[]): GeoJSON.FeatureCollection<Geo
       features.push({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-        properties: { id: e.id, type: e.type },
+        properties: { id: e.id, type: e.type, icon: icon(e) },
       })
   }
   return { type: 'FeatureCollection', features }

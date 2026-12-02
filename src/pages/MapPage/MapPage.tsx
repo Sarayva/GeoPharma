@@ -14,6 +14,8 @@ import { NearbyPanel } from '../../components/Competition/NearbyPanel'
 import { BrickPanel } from '../../components/Sales/BrickPanel'
 import { StoreSales } from '../../components/Sales/StoreSales'
 import { useSales, useSalesView } from '../../hooks/useSales'
+import { useBrandIcons } from '../../hooks/useBrandIcons'
+import { BrandIconsDialog } from '../../components/Map/BrandIconsDialog'
 import type { SalesPeriod } from '../../types/sales'
 import type { Rings } from '../../components/Map/radiusLayers'
 import type { AnalysisConfig } from '../../constants/analysis'
@@ -56,6 +58,8 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
   // Raios de análise da loja própria selecionada.
   const [showRadii, setShowRadii] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [editingIcons, setEditingIcons] = useState(false)
+  const { markerId } = useBrandIcons()
   const [error, setError] = useState('')
 
   const brands = useBrands(items)
@@ -226,7 +230,7 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
     <div className="map-page">
       <MapView items={visible} theme={theme} bricks={bricks} showBricks={layers.BRICKS} selectedBrick={brickCode} onBrick={setBrickCode}
         selectedId={selectedId} draft={draft} picking={mode !== 'view'} focus={focus} onSelect={onSelect} onPick={onPick}
-        rings={rings} highlight={highlight} />
+        rings={rings} highlight={highlight} markerId={markerId} />
 
       <div className="map-tools">
         <button onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}><Icon name="filter" />Filtros</button>
@@ -237,7 +241,7 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
 
       {panelOpen && (
         <aside className="map-panel filters" aria-label="Filtros">
-          <LayerControl filtered={filtered} visible={layers} brickCount={bricks?.length ?? null}
+          <LayerControl filtered={filtered} visible={layers} brickCount={bricks?.length ?? null} onEditIcons={() => setEditingIcons(true)}
             onChange={(v) => { setLayers(v); if (!v.BRICKS) setBrickCode(null) }} />
           <FilterFields items={items} filters={filters} onChange={onFilters} bricks={bricks} showType />
           <button onClick={() => onFilters(EMPTY_FILTERS)}>Limpar filtros</button>
@@ -262,6 +266,7 @@ export default function MapPage({ items, theme, filters, onFilters, params, anal
         <p className="map-empty">Nenhum estabelecimento cadastrado. <a href="#/importacoes">Importe uma planilha</a> ou cadastre um concorrente no mapa.</p>
       )}
       {deleting && selected && <DeleteDialog item={selected} onClose={() => setDeleting(false)} />}
+      {editingIcons && <BrandIconsDialog items={items} onClose={() => setEditingIcons(false)} />}
     </div>
   )
 }

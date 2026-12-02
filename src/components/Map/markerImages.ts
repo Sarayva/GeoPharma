@@ -1,4 +1,12 @@
 import { TYPE_COLOR } from '../../constants/map'
+import { drawBrandMarker, MARKER_PIXEL_RATIO, resolveIcon, type BrandIcons } from '../../services/icons/brandIcons'
+import type { EstablishmentType } from '../../types/establishment'
+
+/** Ícones das redes em uso; atualizado por useBrandIcons antes de o mapa pedir as imagens. */
+let brandSource: { icons: BrandIcons; logoOf: (key: string) => CanvasImageSource | null } = { icons: {}, logoOf: () => null }
+export function setBrandSource(source: typeof brandSource) {
+  brandSource = source
+}
 
 const RATIO = 2
 
@@ -75,9 +83,20 @@ function drawCluster(own: number, total: number): CanvasRenderingContext2D {
   return ctx
 }
 
-/** Gera a imagem de um marcador pelo id: "OWN", "COMPETITOR" ou "cluster|próprias|total". */
+/**
+ * Gera a imagem de um marcador pelo id: "b|versão|TIPO|rede" (ícone da rede), "OWN",
+ * "COMPETITOR" ou "cluster|próprias|total".
+ */
 export function createMarkerImage(id: string): { image: ImageData; pixelRatio: number } | null {
   let ctx: CanvasRenderingContext2D
+  if (id.startsWith('b|')) {
+    const [, , type, ...rest] = id.split('|')
+    const key = rest.join('|')
+    // A chave já é o nome normalizado: serve para a sigla automática.
+    const canvas = drawBrandMarker(type as EstablishmentType, resolveIcon(brandSource.icons, key, key), brandSource.logoOf(key))
+    const c = canvas.getContext('2d')!
+    return { image: c.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: MARKER_PIXEL_RATIO }
+  }
   if (id === 'OWN' || id === 'COMPETITOR') ctx = drawPoint(id === 'OWN')
   else if (id.startsWith('cluster|')) {
     const [, own, total] = id.split('|').map(Number)

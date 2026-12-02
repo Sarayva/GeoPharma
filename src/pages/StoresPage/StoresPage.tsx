@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dialog } from '../../components/Common/Dialog'
-import { TypeMark } from '../../components/Common/TypeMark'
+import { BrandMark } from '../../components/Common/BrandMark'
 import { FilterFields } from '../../components/Filters/FilterFields'
 import { DeleteDialog } from '../../components/Store/DeleteDialog'
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
@@ -88,7 +88,7 @@ export function StoresPage({ items, filters, onFilters }: Props) {
                 return (
                   <tr key={e.id} className={isActive(e) ? undefined : 'inactive'}>
                     <td className="nowrap">{formatCnpj(e.externalCode) || '—'}</td>
-                    <td><span className="name-cell"><TypeMark type={e.type} label={false} />{e.name}{!isActive(e) && <span className="badge muted-badge">Inativo</span>}<IssueBadge issues={issuesOf(e)} /></span></td>
+                    <td><span className="name-cell"><BrandMark item={e} />{e.name}{!isActive(e) && <span className="badge muted-badge">Inativo</span>}<IssueBadge issues={issuesOf(e)} /></span></td>
                     <td>{e.brand || '—'}</td>
                     <td>{displayAddress(e) || '—'}</td>
                     <td>{[e.city, e.state].filter(Boolean).join(' - ') || '—'}</td>

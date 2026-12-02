@@ -5,6 +5,8 @@ import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
 import { getSalesLinks, SALES_LINKS_KEY } from '../storage/sales'
+import { BRAND_ICONS_KEY, getBrandIcons } from '../storage/brandIcons'
+import { sanitizeIcons, type BrandIcons } from '../icons/brandIcons'
 import { getLastBackup, requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
 import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
@@ -20,6 +22,8 @@ export interface Backup {
   /** Desde a 1.4.0. Ausente em backups antigos: a restauração não mexe nas vendas. */
   sales?: SalesRecord[]
   salesLinks?: SalesLinks
+  /** Desde a 1.5.0: ícones das redes (cor, sigla, logotipo). */
+  brandIcons?: BrandIcons
 }
 
 /**
@@ -35,6 +39,7 @@ export async function exportBackup() {
     imports: await db.imports.toArray(),
     sales: await db.sales.toArray(),
     salesLinks: await getSalesLinks(),
+    brandIcons: await getBrandIcons(),
   }
   download(JSON.stringify(backup, null, 2), `geopharma_backup_${timestamp()}.json`, 'application/json')
   // O app sabe que o arquivo foi gerado, não onde ele foi guardado.
@@ -116,6 +121,7 @@ export function parseBackup(text: string): Backup {
     establishments,
     imports: Array.isArray(raw.imports) ? raw.imports.filter(isImportRecord) : [],
     ...parseSalesPart(raw),
+    ...(raw.brandIcons !== undefined ? { brandIcons: sanitizeIcons(raw.brandIcons) } : {}),
   }
 }
 
@@ -178,6 +184,11 @@ export function restoreBackup(backup: Backup, mode: 'merge' | 'replace'): Promis
       }
     }
     await db.imports.bulkPut(backup.imports)
+    if (backup.brandIcons) {
+      // Substituir: os do backup. Mesclar: os escolhidos neste navegador prevalecem.
+      const icons = mode === 'replace' ? backup.brandIcons : { ...backup.brandIcons, ...(await getBrandIcons()) }
+      await db.settings.put({ key: BRAND_ICONS_KEY, value: icons })
+    }
     // O arquivo restaurado é um backup: registra a data dele se for mais recente que a conhecida.
     // A restauração em si conta como alteração, então o alerta pede um backup novo.
     const known = await getLastBackup()
