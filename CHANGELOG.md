@@ -3,6 +3,12 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com
 [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-02
+
+### Adicionado
+
+- Mapa: caixa de marcar em cada rede da legenda de concorrentes para escolher quais redes aparecem, com os atalhos "Todas" e "Nenhuma".
+
 ## [1.5.0] - 2026-12-02
 
 ### Adicionado
