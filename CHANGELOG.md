@@ -5,7 +5,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), 
 
 ## [Não lançado]
 
-Correções de fechamento da V1 (auditoria em `docs/AUDITORIA_V1.md`), previstas para a 1.3.0.
+## [1.3.0] - 2026-12-02
+
+Correções de fechamento da V1 (auditoria em `docs/AUDITORIA_V1.md`).
 
 ### Adicionado
 
