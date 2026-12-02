@@ -7,7 +7,10 @@ export const BRICK_LABEL_SOURCE = 'bricks-labels'
 export const BRICK_FILL = 'gp-bricks-fill'
 const BRICK_LINE = 'gp-bricks-line'
 const BRICK_LABEL = 'gp-bricks-label'
-const LAYERS = [BRICK_FILL, BRICK_LINE, BRICK_LABEL]
+/** Contorno reforçado do brick aberto no painel. */
+const BRICK_SELECTED = 'gp-bricks-selected'
+const LAYERS = [BRICK_FILL, BRICK_LINE, BRICK_SELECTED, BRICK_LABEL]
+const selectedFilter = (code: string | null): maplibregl.FilterSpecification => ['==', ['get', 'code'], code ?? '']
 const LABEL_MIN_ZOOM = 10
 
 /** Cores das variáveis --brick-* do tema atual (o MapLibre não lê CSS). */
@@ -38,7 +41,7 @@ function toFeatures(bricks: Brick[]) {
  * Adiciona a camada de bricks abaixo dos marcadores (antes de `beforeId`). Idempotente:
  * chamada a cada carregamento de estilo e quando os bricks chegam.
  */
-export function addBrickLayers(map: maplibregl.Map, bricks: Brick[], visible: boolean, beforeId: string) {
+export function addBrickLayers(map: maplibregl.Map, bricks: Brick[], visible: boolean, beforeId: string, selected: string | null) {
   if (map.getSource(BRICK_SOURCE)) return
   const { areas, labels } = toFeatures(bricks)
   const colors = themeColors()
@@ -58,6 +61,14 @@ export function addBrickLayers(map: maplibregl.Map, bricks: Brick[], visible: bo
     source: BRICK_SOURCE,
     layout: { visibility, 'line-join': 'round' },
     paint: { 'line-color': colors.line, 'line-width': 1.5 },
+  }, before)
+  map.addLayer({
+    id: BRICK_SELECTED,
+    type: 'line',
+    source: BRICK_SOURCE,
+    filter: selectedFilter(selected),
+    layout: { visibility, 'line-join': 'round' },
+    paint: { 'line-color': colors.line, 'line-width': 4 },
   }, before)
   // Rótulos dependem das fontes do mapa base; sem elas (mapa base fora do ar), ficam de fora.
   if (map.getStyle().glyphs) {
@@ -81,4 +92,8 @@ export function addBrickLayers(map: maplibregl.Map, bricks: Brick[], visible: bo
 
 export function setBrickVisibility(map: maplibregl.Map, visible: boolean) {
   for (const id of LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+}
+
+export function setSelectedBrick(map: maplibregl.Map, code: string | null) {
+  if (map.getLayer(BRICK_SELECTED)) map.setFilter(BRICK_SELECTED, selectedFilter(code))
 }

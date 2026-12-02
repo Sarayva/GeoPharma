@@ -16,6 +16,9 @@ import { isValidCnpj, pendenciesOf, recordIssues } from '../src/services/validat
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
 import { backupStatus } from '../src/services/storage/settings'
 import { migrateV3 } from '../src/services/storage/migrations'
+import { DEFAULT_ANALYSIS } from '../src/constants/analysis'
+import { analyzeAll, analyzeStore, classify, type StoreAnalysis } from '../src/services/analysis/competition'
+import { destination, distanceMeters } from '../src/services/analysis/distance'
 
 const make = (p: Partial<Establishment>): Establishment => ({
   ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p, active: p.active ?? true,
@@ -344,5 +347,79 @@ describe('pendências da planilha (P6)', () => {
     expect(saved.notes.startsWith('visitada em 2025\n[Importação ')).toBe(true)
     expect(saved.locationSource).toBe('AUTO_CORRECTED')
     expect(r.issues.map((i) => i.code)).toContain('COORDINATE_CORRECTED')
+  })
+})
+
+describe('análise de concorrência', () => {
+  const cfg = DEFAULT_ANALYSIS
+  const own = (id: string, lat: number, lng: number, p: Partial<Establishment> = {}) => make({ id, type: 'OWN', name: id, latitude: lat, longitude: lng, locationSource: 'COORDINATES', ...p })
+  const comp = (id: string, lat: number, lng: number, p: Partial<Establishment> = {}) => make({ id, type: 'COMPETITOR', name: id, brand: 'Rede', latitude: lat, longitude: lng, locationSource: 'COORDINATES', ...p })
+  // Ponto a uma distância exata (em metros) ao norte de uma origem.
+  const north = (o: { latitude: number; longitude: number }, m: number) => destination(o, m, 0)
+  const O = { latitude: -23.42, longitude: -51.93 }
+
+  it('distanceMeters com valores conhecidos (1%)', () => {
+    // Praça da Sé (SP) -> Praça Tiradentes (Curitiba): ~339 km
+    const d = distanceMeters({ latitude: -23.5505, longitude: -46.6333 }, { latitude: -25.4284, longitude: -49.2733 })
+    expect(Math.abs(d - 339_000) / 339_000).toBeLessThan(0.01)
+    // 1 grau de latitude ~ 111,2 km
+    expect(Math.abs(distanceMeters({ latitude: 0, longitude: 0 }, { latitude: 1, longitude: 0 }) - 111_195) / 111_195).toBeLessThan(0.01)
+    expect(distanceMeters(O, O)).toBe(0)
+  })
+  it('contagens nos raios, inclusive no limite exato de 300 m', () => {
+    const at = (m: number, id: string) => comp(id, north(O, m).latitude, north(O, m).longitude)
+    const r = analyzeStore(own('L', O.latitude, O.longitude), [at(100, 'a'), at(300, 'b'), at(300.5, 'c'), at(500, 'd'), at(999, 'e'), at(1001, 'f')], [], cfg)!
+    expect(r.counts).toEqual([2, 4, 5])
+    expect(r.nearby.map((n) => n.establishment.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(r.nearby.map((n) => n.ring)).toEqual([1, 1, 2, 2, 3])
+    expect(r.score).toBe(3 * 2 + 2 * 2 + 1)
+    expect(r.nearestCompetitor!.establishment.id).toBe('a')
+    expect(r.byBrand.Rede).toEqual([2, 4, 5])
+  })
+  it('loja própria mais próxima', () => {
+    const p = north(O, 800)
+    const r = analyzeStore(own('L', O.latitude, O.longitude), [], [own('L', O.latitude, O.longitude), own('M', p.latitude, p.longitude)], cfg)!
+    expect(r.nearestOwn!.establishment.id).toBe('M')
+    expect(r.nearestOwn!.meters).toBeCloseTo(800, 0)
+  })
+  it('inativos e registros sem coordenada são ignorados', () => {
+    const near = north(O, 50)
+    const items = [
+      own('L', O.latitude, O.longitude),
+      own('Inativa', O.latitude, O.longitude, { active: false }),
+      comp('ok', near.latitude, near.longitude),
+      comp('off', near.latitude, near.longitude, { active: false }),
+      comp('semcoord', 0, 0, { latitude: null, longitude: null }),
+    ]
+    const res = analyzeAll(items, cfg)
+    expect(res.map((r) => r.store.id)).toEqual(['L'])
+    expect(res[0].counts).toEqual([1, 1, 1])
+  })
+  it('filtro por bandeira recalcula as contagens', () => {
+    const a = north(O, 100)
+    const items = [own('L', O.latitude, O.longitude), comp('n', a.latitude, a.longitude, { brand: 'Nissei' }), comp('r', a.latitude, a.longitude, { brand: 'Droga Raia' })]
+    expect(analyzeAll(items, cfg)[0].counts[0]).toBe(2)
+    expect(analyzeAll(items, cfg, { brand: 'NISSEI' })[0].counts[0]).toBe(1)
+  })
+  const scored = (scores: number[]) => scores.map((score, i) => ({ store: make({ id: String(i) }), score, counts: [0, 0, 0], nearby: [], byBrand: {}, nearestCompetitor: null, nearestOwn: null, pressure: null, imprecise: [] }) as StoreAnalysis)
+  it('tercis, com empates na mesma classe e 0 sempre Baixa', () => {
+    const p = classify(scored([0, 1, 2, 3, 4, 5, 6, 7, 8]), cfg).map((r) => r.pressure)
+    expect(p).toEqual(['LOW', 'LOW', 'LOW', 'MEDIUM', 'MEDIUM', 'MEDIUM', 'HIGH', 'HIGH', 'HIGH'])
+    const ties = classify(scored([2, 2, 2, 2, 5, 9]), cfg).map((r) => r.pressure)
+    expect(ties.slice(0, 4).every((x) => x === ties[0])).toBe(true)
+    expect(classify(scored([4, 4, 4]), cfg).map((r) => r.pressure)).toEqual(['MEDIUM', 'MEDIUM', 'MEDIUM'])
+  })
+  it('menos de 3 lojas usa os limites fixos', () => {
+    expect(classify(scored([25, 9]), cfg).map((r) => r.pressure)).toEqual(['HIGH', 'MEDIUM'])
+    expect(classify(scored([0]), cfg)[0].pressure).toBe('LOW')
+  })
+  it('distâncias imprecisas: coordenada corrigida, geocodificada ou idêntica', () => {
+    const a = north(O, 100)
+    const base = [own('L', O.latitude, O.longitude)]
+    expect(analyzeAll([...base, comp('c', a.latitude, a.longitude)], cfg)[0].imprecise).toEqual([])
+    expect(analyzeAll([...base, comp('c', a.latitude, a.longitude, { locationSource: 'AUTO_CORRECTED' })], cfg)[0].imprecise.length).toBe(1)
+    expect(analyzeAll([...base, comp('c', a.latitude, a.longitude, { locationSource: 'AUTO_CORRECTED', locationConfirmedAt: '2026-12-02T00:00:00Z' })], cfg)[0].imprecise).toEqual([])
+    const twins = [comp('x', a.latitude, a.longitude, { street: 'Rua A', number: '1' }), comp('y', a.latitude, a.longitude, { street: 'Rua B', number: '2' })]
+    expect(analyzeAll([...base, ...twins], cfg)[0].imprecise).toEqual(['concorrente: coordenada idêntica a outro registro'])
   })
 })

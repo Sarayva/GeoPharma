@@ -131,7 +131,7 @@ export function applySheetNote<T extends EstablishmentData>(e: T, note: string, 
   return out
 }
 
-export function buildImport(rows: ImportRow[], actionOf: (r: ImportRow) => RowAction, replaceCoordinates: boolean) {
+export function buildImport(rows: ImportRow[], actionOf: (r: ImportRow) => RowAction, replaceCoordinates: boolean, importId?: string) {
   const records: Establishment[] = []
   let created = 0
   let updated = 0
@@ -139,7 +139,8 @@ export function buildImport(rows: ImportRow[], actionOf: (r: ImportRow) => RowAc
   for (const row of rows) {
     const action = actionOf(row)
     if (action === 'create') {
-      records.push(buildEstablishment(applySheetNote(row.data, row.sheetNote)))
+      const record = buildEstablishment(applySheetNote(row.data, row.sheetNote))
+      records.push(importId ? { ...record, importId } : record)
       created++
     } else if (action === 'update' && row.match) {
       records.push(applySheetNote(mergeRecord(row.match, row.data, replaceCoordinates), row.sheetNote))

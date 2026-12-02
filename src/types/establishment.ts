@@ -30,12 +30,14 @@ export interface Establishment {
   notes: string
   /** false = inativado: fica fora do mapa e das contagens, mas não é apagado. */
   active: boolean
+  /** Importação que criou o registro (desde a 1.4.0; ausente nos anteriores e nos cadastrados à mão). */
+  importId?: string
   createdAt: string
   updatedAt: string
 }
 
 /** Dados editáveis: tudo que não é controlado pelo armazenamento. */
-export type EstablishmentData = Omit<Establishment, 'id' | 'createdAt' | 'updatedAt' | 'active'>
+export type EstablishmentData = Omit<Establishment, 'id' | 'createdAt' | 'updatedAt' | 'active' | 'importId'>
 
 export type TextField =
   | 'externalCode' | 'name' | 'brand' | 'category' | 'address' | 'street' | 'number'
@@ -50,11 +52,16 @@ export interface ImportRecord {
   id: string
   fileName: string
   sheetName: string
-  type: EstablishmentType
+  /** SALES: planilha de vendas (created = filial-mês novos, updated = substituídos). */
+  type: EstablishmentType | 'SALES'
   importedAt: string
   created: number
   updated: number
   skipped: number
+  /** Quando a importação foi desfeita (registros criados por ela apagados). */
+  undoneAt?: string
+  /** Tipo original, quando o tipo foi corrigido depois ("Mudar para…"). */
+  originalType?: EstablishmentType
 }
 
 export interface GeocodingSettings {

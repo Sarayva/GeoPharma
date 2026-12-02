@@ -74,6 +74,34 @@ Regras em `src/services/validation/` (funções puras, com testes em `tests/`):
 - Faixas de CEP por cidade: `src/constants/cepRanges.ts`. Cidade fora da tabela não gera aviso.
 - Municípios do PR (grafia oficial do IBGE): `src/constants/municipiosPR.ts`.
 
+## Análise de concorrência
+
+Tela "Concorrência", calculada no navegador a partir de lojas e concorrentes **ativos com coordenadas** (nada é gravado):
+
+- Pontuação = 3 × concorrentes até 300 m + 2 × entre 300 e 500 m + 1 × entre 500 m e 1 km. Os limites são inclusivos.
+- Classificação por tercis entre as lojas analisadas (empates ficam na mesma classe; pontuação 0 é sempre Baixa;
+  com menos de 3 lojas, usa limites fixos). Ao filtrar uma bandeira, tudo é recalculado só com ela.
+- Padrões em `src/constants/analysis.ts`; ajustes feitos na tela valem até recarregar a página.
+- Regras em `src/services/analysis/` (funções puras, com testes).
+
+## Vendas
+
+Planilha de vendas por filial e mês (exportação "venda_geral_pivot_filial"), importada em Importações › Importar vendas.
+Colunas obrigatórias: Filial, Mês/Ano (ou Mês e Ano), Venda Líquida, Qtde Clientes e Margem Bruta R$.
+
+- Cada mês do arquivo substitui o que já estiver gravado daquele mês. A linha "Total" é ignorada; totais, margem % e
+  ticket são recalculados a partir das somas (nunca média de percentuais).
+- O mês corrente fica guardado, mas fora das análises: os períodos são cortados no último mês fechado.
+- Períodos: acumulado do ano, ano, trimestre, mês ou personalizado; comparação com o mesmo período do ano anterior
+  ou com o período imediatamente anterior. O período é o mesmo em Vendas, Dashboard, mapa e Concorrência.
+- "Mesmas lojas": variação só das filiais com todos os meses nos dois períodos. Loja nova, sem venda no período e
+  meses incompletos aparecem marcados.
+- Filial × loja: ligação automática pelo código curto da loja, pelo nome ou por nome parecido (marcado para
+  conferência); decisões manuais ficam gravadas. Depósitos ficam fora dos totais. Filial sem loja entra nos totais,
+  mas não no mapa nem nos bricks.
+- Clique em um brick no mapa: painel com contagens e vendas FSP do brick no período, comparadas.
+- Regras em `src/services/sales/` (funções puras, com testes). Vendas e ligações entram no backup.
+
 ## Rede
 
 | Destino | O que é enviado |

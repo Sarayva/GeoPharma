@@ -3,7 +3,31 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com
 [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [1.4.0] - 2026-12-02
+
+Análise de concorrência (início da V3) e vendas por filial (V2).
+
+### Adicionado
+
+- Tela "Concorrência" (novo item no menu): por loja própria, concorrente e loja própria mais próximos, concorrentes em 300 m / 500 m / 1 km, pontuação de pressão (pesos 3 / 2 / 1) e classificação Alta / Média / Baixa por tercis ou limites fixos. Ordenação por coluna, filtros (município, brick, pressão, bandeira do concorrente), linha expandida com os concorrentes até 1 km e "Ver no mapa".
+- Aba "Por brick": lojas FSP, concorrentes por bandeira, participação da FSP e pontuação média.
+- Exportação Excel com as abas LOJAS, BRICKS e PARAMETROS.
+- Raios, pesos e método ajustáveis na tela (valem até recarregar a página).
+- Mapa: "Mostrar raios" na loja própria selecionada, concorrentes até 1 km em destaque e seção "Concorrentes próximos" nos detalhes.
+- Dashboard: cartão "Pressão competitiva".
+- Aviso "distâncias podem estar imprecisas" quando a loja ou um concorrente até 1 km tem coordenada corrigida ou geocodificada não conferida, ou coordenada idêntica a outro registro.
+- Importação de vendas por filial e mês (Venda Líquida, Clientes, Margem Bruta R$), com prévia, aviso de mês em aberto e substituição por mês. "Apagar vendas" em Importações.
+- Tela "Vendas" (novo item no menu): período (acumulado, ano, trimestre, mês ou personalizado) e comparação (mesmo período do ano anterior ou período anterior); venda, margem, clientes e ticket com variação; crescimento das mesmas lojas; gráfico mês a mês com tabela; ranking das lojas; exportação Excel (LOJAS, MESES, PARAMETROS).
+- Ligação filial × loja do cadastro: automática (código, nome, nome parecido) com conferência e escolha manual; depósito fora dos totais.
+- Mapa: clique no brick abre painel lateral com contagens e vendas FSP do brick no período escolhido, comparadas; contorno do brick em destaque. Detalhes da loja própria mostram as vendas do período.
+- Concorrência: colunas Venda e Var. venda (também na exportação). Dashboard: cartão "Vendas".
+- "Últimas importações": "Mudar para Concorrente / Loja própria" corrige o tipo do que a importação criou, e "Desfazer" apaga o que ela criou (lojas, concorrentes ou vendas). Os registros passam a guardar a importação de origem; nas importações antigas, eles são achados pelo horário de criação.
+- Número da versão no topo: ao clicar, mostra o que mudou em cada versão (a partir deste arquivo). Um ponto avisa quando há versão nova ainda não vista.
+- Backup inclui vendas e ligações filial × loja (backups antigos continuam válidos e não mexem nas vendas).
+
+### Alterado
+
+- O clique no brick abre o painel lateral no lugar do balão.
 
 ## [1.3.0] - 2026-12-02
 

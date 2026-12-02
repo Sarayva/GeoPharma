@@ -1,8 +1,10 @@
 import { EMPTY_DATA, TEXT_FIELDS } from '../../constants/establishment'
 import type { Establishment, EstablishmentData, ImportRecord } from '../../types/establishment'
+import type { SalesLinks, SalesRecord } from '../../types/sales'
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
+import { getSalesLinks, SALES_LINKS_KEY } from '../storage/sales'
 import { getLastBackup, requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
 import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
@@ -15,6 +17,9 @@ export interface Backup {
   generatedAt: string
   establishments: Establishment[]
   imports: ImportRecord[]
+  /** Desde a 1.4.0. Ausente em backups antigos: a restauração não mexe nas vendas. */
+  sales?: SalesRecord[]
+  salesLinks?: SalesLinks
 }
 
 /**
@@ -28,6 +33,8 @@ export async function exportBackup() {
     generatedAt: new Date().toISOString(),
     establishments: await db.establishments.toArray(),
     imports: await db.imports.toArray(),
+    sales: await db.sales.toArray(),
+    salesLinks: await getSalesLinks(),
   }
   download(JSON.stringify(backup, null, 2), `geopharma_backup_${timestamp()}.json`, 'application/json')
   // O app sabe que o arquivo foi gerado, não onde ele foi guardado.
@@ -63,13 +70,29 @@ function parseEstablishment(v: unknown, index: number): Establishment {
   }
   // Backups antigos guardavam CNPJ e CEP formatados.
   // Backups anteriores à 1.3.0 não têm o campo: tudo ativo.
-  return { ...normalizeData(data), active: v.active !== false, id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt }
+  const importId = typeof v.importId === 'string' && v.importId ? { importId: v.importId } : {}
+  return { ...normalizeData(data), active: v.active !== false, id: v.id, createdAt: v.createdAt, updatedAt: v.updatedAt, ...importId }
 }
 
 function isImportRecord(v: unknown): v is ImportRecord {
   return isObject(v) && typeof v.id === 'string' && typeof v.fileName === 'string' && isDate(v.importedAt) &&
-    typeof v.sheetName === 'string' && (v.type === 'OWN' || v.type === 'COMPETITOR') &&
+    typeof v.sheetName === 'string' && (v.type === 'OWN' || v.type === 'COMPETITOR' || v.type === 'SALES') &&
     [v.created, v.updated, v.skipped].every((n) => typeof n === 'number')
+}
+
+function isSalesRecord(v: unknown): v is SalesRecord {
+  return isObject(v) && typeof v.branch === 'string' && v.branch !== '' && typeof v.branchName === 'string' &&
+    typeof v.month === 'string' && /^\d{4}-\d{2}$/.test(v.month) && isDate(v.importedAt) &&
+    [v.revenue, v.customers, v.margin].every((n) => typeof n === 'number' && Number.isFinite(n))
+}
+
+function parseSalesPart(raw: Record<string, unknown>): Pick<Backup, 'sales' | 'salesLinks'> {
+  if (raw.sales === undefined) return {}
+  if (!Array.isArray(raw.sales) || !raw.sales.every(isSalesRecord)) throw new Error('Backup inválido: dados de vendas corrompidos.')
+  const links: SalesLinks = {}
+  if (isObject(raw.salesLinks))
+    for (const [k, v] of Object.entries(raw.salesLinks)) if (typeof v === 'string' && v) links[k] = v
+  return { sales: raw.sales, salesLinks: links }
 }
 
 /** Valida o arquivo inteiro antes de qualquer gravação. */
@@ -92,7 +115,19 @@ export function parseBackup(text: string): Backup {
     generatedAt: isDate(raw.generatedAt) ? raw.generatedAt : '',
     establishments,
     imports: Array.isArray(raw.imports) ? raw.imports.filter(isImportRecord) : [],
+    ...parseSalesPart(raw),
   }
+}
+
+const salesKey = (r: SalesRecord) => `${r.branch}|${r.month}`
+
+/** Vendas a gravar na mesclagem: filial-mês ausentes ou importados depois dos atuais. */
+export function planSalesMerge(current: SalesRecord[], incoming: SalesRecord[]): SalesRecord[] {
+  const mine = new Map(current.map((r) => [salesKey(r), r]))
+  return incoming.filter((r) => {
+    const m = mine.get(salesKey(r))
+    return !m || Date.parse(r.importedAt) > Date.parse(m.importedAt)
+  })
 }
 
 export interface MergePlan {
@@ -123,14 +158,24 @@ export function planMerge(current: Establishment[], incoming: Establishment[]): 
 }
 
 export function restoreBackup(backup: Backup, mode: 'merge' | 'replace'): Promise<void> {
-  return db.transaction('rw', db.establishments, db.imports, db.settings, async () => {
+  return db.transaction('rw', [db.establishments, db.imports, db.settings, db.sales], async () => {
     if (mode === 'replace') {
       await db.establishments.clear()
       await db.imports.clear()
       await db.establishments.bulkPut(backup.establishments)
+      if (backup.sales) {
+        await db.sales.clear()
+        await db.sales.bulkPut(backup.sales)
+        await db.settings.put({ key: SALES_LINKS_KEY, value: backup.salesLinks ?? {} })
+      }
     } else {
       const plan = planMerge(await db.establishments.toArray(), backup.establishments)
       await db.establishments.bulkPut([...plan.added, ...plan.updated])
+      if (backup.sales) {
+        await db.sales.bulkPut(planSalesMerge(await db.sales.toArray(), backup.sales))
+        // Decisões já tomadas neste navegador prevalecem.
+        await db.settings.put({ key: SALES_LINKS_KEY, value: { ...backup.salesLinks, ...(await getSalesLinks()) } })
+      }
     }
     await db.imports.bulkPut(backup.imports)
     // O arquivo restaurado é um backup: registra a data dele se for mais recente que a conhecida.

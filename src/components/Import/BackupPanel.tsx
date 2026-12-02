@@ -34,7 +34,7 @@ export function BackupPanel({ items }: { items: Establishment[] }) {
             }} />
         </label>
       </div>
-      <p className="muted">Para exportar só parte dos registros, filtre-os na tela Lojas. O backup inclui estabelecimentos e histórico de importações.</p>
+      <p className="muted">Para exportar só parte dos registros, filtre-os na tela Lojas. O backup inclui estabelecimentos, vendas, ligações filial–loja e histórico de importações.</p>
       {message && <p className="notice success" role="status">{message}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
 
@@ -44,7 +44,7 @@ export function BackupPanel({ items }: { items: Establishment[] }) {
           acknowledge={mode === 'replace' ? 'Entendo que os dados atuais serão apagados.' : undefined}
           onConfirm={async () => { await restoreBackup(backup, mode); setMessage('Backup restaurado.') }}
           onClose={() => setBackup(null)}>
-          <p>Backup de {formatDateTime(backup.generatedAt)} com {plural(backup.establishments.length, 'estabelecimento', 'estabelecimentos')}.</p>
+          <p>Backup de {formatDateTime(backup.generatedAt)} com {plural(backup.establishments.length, 'estabelecimento', 'estabelecimentos')}{backup.sales ? ` e ${plural(backup.sales.length, 'linha de vendas', 'linhas de vendas')}` : ' (sem vendas: as vendas atuais não mudam)'}.</p>
           <label className="check">
             <input type="radio" name="mode" checked={mode === 'merge'} onChange={() => setMode('merge')} />
             <span><b>Mesclar com os dados atuais.</b> Em registros presentes nos dois, prevalece o mais recente.</span>

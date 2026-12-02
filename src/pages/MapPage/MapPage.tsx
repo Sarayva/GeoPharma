@@ -9,6 +9,14 @@ import { EstablishmentDetails } from '../../components/Store/EstablishmentDetail
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
 import { useBrands } from '../../hooks/useBrands'
 import { useBricks } from '../../hooks/useBricks'
+import { useCompetition } from '../../hooks/useCompetition'
+import { NearbyPanel } from '../../components/Competition/NearbyPanel'
+import { BrickPanel } from '../../components/Sales/BrickPanel'
+import { StoreSales } from '../../components/Sales/StoreSales'
+import { useSales, useSalesView } from '../../hooks/useSales'
+import type { SalesPeriod } from '../../types/sales'
+import type { Rings } from '../../components/Map/radiusLayers'
+import type { AnalysisConfig } from '../../constants/analysis'
 import { usePendencies } from '../../hooks/usePendencies'
 import { formatCnpj } from '../../services/validation/normalize'
 import type { Theme } from '../../hooks/useTheme'
@@ -18,7 +26,7 @@ import type { Establishment, Position } from '../../types/establishment'
 import { formatPosition, getPosition } from '../../utils/coordinates'
 import { isActive } from '../../utils/establishment'
 import { applyFilters, EMPTY_FILTERS, type Filters } from '../../utils/filters'
-import { errorMessage, formatNumber } from '../../utils/text'
+import { errorMessage } from '../../utils/text'
 
 interface Props {
   items: Establishment[]
@@ -26,49 +34,56 @@ interface Props {
   filters: Filters
   onFilters: (f: Filters) => void
   params: URLSearchParams
+  analysisConfig: AnalysisConfig
+  salesPeriod: SalesPeriod
+  onSalesPeriod: (p: SalesPeriod) => void
 }
 
 /** view: consulta · place: ajuste de posição · add: novo concorrente · edit: edição completa */
 type Mode = 'view' | 'place' | 'add' | 'edit'
 
-export default function MapPage({ items, theme, filters, onFilters, params }: Props) {
+export default function MapPage({ items, theme, filters, onFilters, params, analysisConfig, salesPeriod, onSalesPeriod }: Props) {
   const [layers, setLayers] = useState<LayerVisibility>({ OWN: true, COMPETITOR: true, BRICKS: true })
   const [panelOpen, setPanelOpen] = useState(() => innerWidth > 800)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Brick aberto no painel lateral (clique no brick, fora dos marcadores).
+  const [brickCode, setBrickCode] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('view')
   const [draft, setDraft] = useState<Position | null>(null)
   // Última posição vinda do mapa; diferente de `draft`, não muda com a digitação no formulário.
   const [picked, setPicked] = useState<Position | null>(null)
   const [focus, setFocus] = useState<Position | null>(null)
+  // Raios de análise da loja própria selecionada.
+  const [showRadii, setShowRadii] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
 
   const brands = useBrands(items)
   const { bricks, brickOf } = useBricks(items)
   const { issuesOf } = usePendencies(items)
+  const sales = useSales(items)
+  const salesView = useSalesView(sales, salesPeriod)
   const filtered = useMemo(() => applyFilters(items, filters, { brickOf }), [items, filters, brickOf])
   const visible = useMemo(() => filtered.filter((e) => layers[e.type]), [filtered, layers])
   const selected = items.find((e) => e.id === selectedId) ?? null
+  const { byStore } = useCompetition(items, analysisConfig)
+  const analysis = selected?.type === 'OWN' ? byStore.get(selected.id) : undefined
+  const radiiOn = showRadii && !!analysis && mode === 'view'
+  const center = analysis ? getPosition(analysis.store) : null
+  const rings = useMemo<Rings | null>(
+    () => (radiiOn && center ? { center, radii: analysisConfig.radii } : null),
+    // Reenquadra só quando a loja, a posição ou os raios mudam, não a cada alteração de dados.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [radiiOn, center?.latitude, center?.longitude, analysisConfig.radii],
+  )
+  const highlight = useMemo(
+    () => (radiiOn && analysis ? new Set([analysis.store.id, ...analysis.nearby.map((n) => n.establishment.id)]) : null),
+    [radiiOn, analysis],
+  )
 
-  /** Popup do brick: contagens dentro dele, no resultado filtrado atual. */
-  const describeBrick = useCallback((code: string) => {
-    const brick = bricks?.find((b) => b.code === code)
-    const inside = filtered.filter((e) => brickOf(e)?.code === code)
-    const own = inside.filter((e) => e.type === 'OWN').length
-    const filteredNote = Object.entries(filters).some(([, v]) => v !== '')
-    const root = document.createElement('div')
-    const line = (tag: string, text: string, className = '') => {
-      const el = root.appendChild(document.createElement(tag))
-      el.textContent = text
-      if (className) el.className = className
-    }
-    line('strong', brick ? brickTitle(brick) : code)
-    if (brick && brick.name) line('div', brick.name, 'muted')
-    line('div', `Lojas próprias: ${formatNumber(own)}`)
-    line('div', `Concorrentes: ${formatNumber(inside.length - own)}`)
-    if (filteredNote) line('div', 'Contagem com os filtros atuais.', 'muted')
-    return root
-  }, [bricks, brickOf, filtered, filters])
+  /** Painel do brick: contagens no resultado filtrado; vendas de todas as lojas próprias do brick. */
+  const brickInside = useMemo(() => (brickCode ? filtered.filter((e) => brickOf(e)?.code === brickCode) : []), [brickCode, filtered, brickOf])
+  const brickStores = useMemo(() => (brickCode ? items.filter((e) => e.type === 'OWN' && brickOf(e)?.code === brickCode) : []), [brickCode, items, brickOf])
 
   /** Texto do brick de uma posição, para o painel de detalhes. */
   const brickText = (p: Position | null) => {
@@ -92,8 +107,11 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
     if (!target) return
     const position = getPosition(target)
     setSelectedId(target.id)
-    setFocus(position)
+    // Com os raios ligados, o mapa é enquadrado no maior raio (em vez de só centralizar na loja).
+    setFocus(params.has('raios') && target.type === 'OWN' ? null : position)
     reset(params.has('posicionar') ? 'place' : 'view', params.has('posicionar') ? position : null)
+    // "Ver no mapa" vindo da tela Concorrência abre com os raios ligados.
+    setShowRadii(params.has('raios'))
     // Só quando o link muda; alterações nos dados não devem reposicionar o mapa.
     // Remove os parâmetros para que o mesmo link possa ser reaberto.
     history.replaceState(null, '', '#/mapa')
@@ -114,6 +132,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
 
   const onSelect = useCallback((id: string | null) => {
     setSelectedId(id)
+    if (id) setBrickCode(null)
     setError('')
   }, [])
   const onPick = useCallback((p: Position) => {
@@ -174,6 +193,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
           <Icon name="close" />
         </button>
         <EstablishmentDetails item={selected} brick={brickText(getPosition(selected))} issues={issuesOf(selected)} />
+        {analysis && <NearbyPanel analysis={analysis} config={analysisConfig} showRadii={showRadii} onToggleRadii={setShowRadii} />}
+        {selected.type === 'OWN' && <StoreSales storeId={selected.id} sales={sales} view={salesView} />}
         <div className="actions">
           {selected.locationSource === 'AUTO_CORRECTED' && !selected.locationConfirmedAt && getPosition(selected) && (
             <button title="A posição corrigida está certa no mapa" onClick={() => updateEstablishment(selected.id, { locationConfirmedAt: new Date().toISOString() }).catch((e) => setError(errorMessage(e)))}>
@@ -188,11 +209,24 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
         {error && <p className="notice error" role="alert">{error}</p>}
       </>
     )
+  else if (brickCode && mode === 'view')
+    side = (
+      <>
+        <button className="icon-button panel-close" aria-label="Fechar brick" onClick={() => setBrickCode(null)}>
+          <Icon name="close" />
+        </button>
+        <BrickPanel brick={bricks?.find((b) => b.code === brickCode)} code={brickCode} inside={brickInside} ownStores={brickStores}
+          filtered={Object.values(filters).some((v) => v !== '' && v !== 'active')} sales={sales} view={salesView}
+          period={salesPeriod} onPeriod={onSalesPeriod}
+          onSelectStore={(id) => { setSelectedId(id); setBrickCode(null); setFocus(getPosition(items.find((e) => e.id === id) ?? { latitude: null, longitude: null })) }} />
+      </>
+    )
 
   return (
     <div className="map-page">
-      <MapView items={visible} theme={theme} bricks={bricks} showBricks={layers.BRICKS} describeBrick={describeBrick}
-        selectedId={selectedId} draft={draft} picking={mode !== 'view'} focus={focus} onSelect={onSelect} onPick={onPick} />
+      <MapView items={visible} theme={theme} bricks={bricks} showBricks={layers.BRICKS} selectedBrick={brickCode} onBrick={setBrickCode}
+        selectedId={selectedId} draft={draft} picking={mode !== 'view'} focus={focus} onSelect={onSelect} onPick={onPick}
+        rings={rings} highlight={highlight} />
 
       <div className="map-tools">
         <button onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}><Icon name="filter" />Filtros</button>
@@ -203,7 +237,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
 
       {panelOpen && (
         <aside className="map-panel filters" aria-label="Filtros">
-          <LayerControl filtered={filtered} visible={layers} onChange={setLayers} brickCount={bricks?.length ?? null} />
+          <LayerControl filtered={filtered} visible={layers} brickCount={bricks?.length ?? null}
+            onChange={(v) => { setLayers(v); if (!v.BRICKS) setBrickCode(null) }} />
           <FilterFields items={items} filters={filters} onChange={onFilters} bricks={bricks} showType />
           <button onClick={() => onFilters(EMPTY_FILTERS)}>Limpar filtros</button>
           {filters.query.trim() && (

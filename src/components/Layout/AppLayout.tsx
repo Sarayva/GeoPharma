@@ -3,6 +3,7 @@ import type { PageId } from '../../hooks/useRoute'
 import type { Theme } from '../../hooks/useTheme'
 import { Icon } from '../Common/Icon'
 import { Sidebar } from '../Sidebar/Sidebar'
+import { VersionNotes } from './VersionNotes'
 
 interface Props {
   page: PageId
@@ -21,6 +22,7 @@ export function AppLayout({ page, theme, onToggleTheme, children }: Props) {
           GeoPharma
         </a>
         <span className="org">Rede de Farmácias São Paulo</span>
+        <VersionNotes />
         <button className="icon-button" onClick={onToggleTheme} aria-label={label} title={label}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>

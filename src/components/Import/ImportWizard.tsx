@@ -89,9 +89,10 @@ export function ImportWizard({ items }: { items: Establishment[] }) {
   }
 
   const confirm = () => guard(async () => {
-    const result = buildImport(review, actionOf, replaceCoordinates)
+    const id = newId()
+    const result = buildImport(review, actionOf, replaceCoordinates, id)
     await saveImport(result.records, {
-      id: newId(),
+      id,
       fileName: file!.name,
       sheetName: sheet,
       type,

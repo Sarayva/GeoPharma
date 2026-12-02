@@ -5,6 +5,8 @@ const ITEMS: { id: PageId; label: string; icon: IconName }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { id: 'mapa', label: 'Mapa', icon: 'map' },
   { id: 'lojas', label: 'Lojas', icon: 'store' },
+  { id: 'concorrencia', label: 'Concorrência', icon: 'radar' },
+  { id: 'vendas', label: 'Vendas', icon: 'chart' },
   { id: 'importacoes', label: 'Importações', icon: 'import' },
 ]
 

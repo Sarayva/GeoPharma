@@ -1,11 +1,13 @@
-import maplibregl, { type GeoJSONSource, type StyleSpecification } from '../../services/maplibre'
+import maplibregl, { type GeoJSONSource } from '../../services/maplibre'
 import { memo, useEffect, useRef, useState } from 'react'
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, DEFAULT_CENTER, DEFAULT_ZOOM, FOCUS_ZOOM, MAP_STYLES } from '../../constants/map'
 import type { Theme } from '../../hooks/useTheme'
 import type { Establishment, Position } from '../../types/establishment'
 import type { Brick } from '../../services/bricks/bricks'
-import { getPosition, isValidPosition, roundCoordinate } from '../../utils/coordinates'
-import { addBrickLayers, BRICK_FILL, setBrickVisibility } from './brickLayers'
+import { isValidPosition, roundCoordinate } from '../../utils/coordinates'
+import { applyHighlight, blankStyle, CLUSTERS, fitTo, POINTS, SOURCE, toGeoJSON } from './mapHelpers'
+import { addBrickLayers, BRICK_FILL, setBrickVisibility, setSelectedBrick } from './brickLayers'
+import { addRadiusLayers, ringsBounds, setRadii, type Rings } from './radiusLayers'
 import { createMarkerImage } from './markerImages'
 
 interface Props {
@@ -14,8 +16,10 @@ interface Props {
   /** Polígonos dos bricks; null enquanto carregam. */
   bricks: Brick[] | null
   showBricks: boolean
-  /** Conteúdo do popup ao clicar em um brick. */
-  describeBrick: (code: string) => Node
+  /** Brick aberto no painel lateral (contorno reforçado). */
+  selectedBrick: string | null
+  /** Clique em um brick fora de qualquer marcador; null ao clicar fora dos bricks. */
+  onBrick: (code: string | null) => void
   selectedId: string | null
   /** Posição em edição: exibe um marcador arrastável. */
   draft: Position | null
@@ -25,50 +29,20 @@ interface Props {
   focus: Position | null
   onSelect: (id: string | null) => void
   onPick: (p: Position) => void
-}
-
-const SOURCE = 'establishments'
-const POINTS = 'gp-points'
-const CLUSTERS = 'gp-clusters'
-
-/** Usado se o mapa base não puder ser carregado: os marcadores continuam visíveis. */
-const blankStyle = (theme: Theme): StyleSpecification => ({
-  version: 8,
-  sources: {},
-  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': theme === 'dark' ? '#1b252b' : '#e9eef0' } }],
-})
-
-function toGeoJSON(items: Establishment[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
-  const features: GeoJSON.Feature<GeoJSON.Point>[] = []
-  for (const e of items) {
-    const p = getPosition(e)
-    if (p)
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [p.longitude, p.latitude] },
-        properties: { id: e.id, type: e.type },
-      })
-  }
-  return { type: 'FeatureCollection', features }
-}
-
-function fitTo(map: maplibregl.Map, data: GeoJSON.FeatureCollection<GeoJSON.Point>, animate: boolean) {
-  if (!data.features.length) return
-  const bounds = new maplibregl.LngLatBounds()
-  for (const f of data.features) bounds.extend(f.geometry.coordinates as [number, number])
-  const left = map.getContainer().clientWidth > 800 ? 300 : 50 // painel de filtros
-  map.fitBounds(bounds, { padding: { top: 70, bottom: 70, right: 50, left }, maxZoom: 14, animate })
+  /** Raios de análise em volta da loja selecionada. */
+  rings: Rings | null
+  /** Quando presente, só estes ids ficam em destaque; os demais pontos ficam esmaecidos. */
+  highlight: Set<string> | null
 }
 
 // Última câmera, preservada ao navegar entre telas.
 let lastCamera: { center: [number, number]; zoom: number } | null = null
 
 function MapViewInner(props: Props) {
-  const { items, theme, bricks, showBricks, selectedId, draft, picking, focus } = props
+  const { items, theme, bricks, showBricks, selectedBrick, selectedId, draft, picking, focus, rings, highlight } = props
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
-  const popupRef = useRef<maplibregl.Popup | null>(null)
   const dataRef = useRef(toGeoJSON([]))
   const propsRef = useRef(props)
   propsRef.current = props
@@ -164,7 +138,9 @@ function MapViewInner(props: Props) {
         },
       })
       const p = propsRef.current
-      if (p.bricks) addBrickLayers(map, p.bricks, p.showBricks, 'gp-selected')
+      if (p.bricks) addBrickLayers(map, p.bricks, p.showBricks, 'gp-selected', p.selectedBrick)
+      addRadiusLayers(map, p.rings, 'gp-selected')
+      applyHighlight(map, p.highlight)
     })
 
     map.on('click', async (e) => {
@@ -187,14 +163,12 @@ function MapViewInner(props: Props) {
       // Pontos sobrepostos: cada clique alterna para o próximo.
       const ids = [...new Set(hits.map((f) => f.properties.id as string))]
       p.onSelect(ids.length ? ids[(ids.indexOf(p.selectedId ?? '') + 1) % ids.length] : null)
-      popupRef.current?.remove()
-      if (ids.length || !p.showBricks || !map.getLayer(BRICK_FILL)) return
+      if (ids.length || !p.showBricks || !map.getLayer(BRICK_FILL)) {
+        if (!ids.length) p.onBrick(null)
+        return
+      }
       const brick = map.queryRenderedFeatures(e.point, { layers: [BRICK_FILL] })[0]
-      if (brick)
-        popupRef.current = new maplibregl.Popup({ maxWidth: '280px', className: 'brick-popup' })
-          .setLngLat(e.lngLat)
-          .setDOMContent(p.describeBrick(String(brick.properties.code)))
-          .addTo(map)
+      p.onBrick(brick ? String(brick.properties.code) : null)
     })
     map.on('mousemove', (e) => {
       if (propsRef.current.picking || !map.getLayer(POINTS)) {
@@ -226,15 +200,31 @@ function MapViewInner(props: Props) {
 
   useEffect(() => {
     const map = mapRef.current
-    if (map && bricks && map.getLayer('gp-selected')) addBrickLayers(map, bricks, propsRef.current.showBricks, 'gp-selected')
+    if (map && bricks && map.getLayer('gp-selected')) addBrickLayers(map, bricks, propsRef.current.showBricks, 'gp-selected', propsRef.current.selectedBrick)
   }, [bricks])
 
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
+    setRadii(map, rings)
+    if (rings) map.fitBounds(ringsBounds(rings), { padding: { top: 60, bottom: 60, left: 280, right: 380 }, maxZoom: 16 })
+  }, [rings])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (map) applyHighlight(map, highlight)
+  }, [highlight])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
     setBrickVisibility(map, showBricks)
-    if (!showBricks) popupRef.current?.remove()
   }, [showBricks])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (map) setSelectedBrick(map, selectedBrick)
+  }, [selectedBrick])
 
   useEffect(() => {
     if (styleTheme.current === theme) return
@@ -250,7 +240,6 @@ function MapViewInner(props: Props) {
   useEffect(() => {
     const map = mapRef.current
     if (map) map.getCanvas().style.cursor = picking ? 'crosshair' : ''
-    if (picking) popupRef.current?.remove()
   }, [picking])
 
   useEffect(() => {
