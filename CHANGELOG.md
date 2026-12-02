@@ -3,9 +3,9 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com
 [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [1.4.0] - 2026-12-02
 
-Análise de concorrência (início da V3) e vendas por filial (V2), previstas para a 1.4.0.
+Análise de concorrência (início da V3) e vendas por filial (V2).
 
 ### Adicionado
 
@@ -22,6 +22,7 @@ Análise de concorrência (início da V3) e vendas por filial (V2), previstas pa
 - Mapa: clique no brick abre painel lateral com contagens e vendas FSP do brick no período escolhido, comparadas; contorno do brick em destaque. Detalhes da loja própria mostram as vendas do período.
 - Concorrência: colunas Venda e Var. venda (também na exportação). Dashboard: cartão "Vendas".
 - "Últimas importações": "Mudar para Concorrente / Loja própria" corrige o tipo do que a importação criou, e "Desfazer" apaga o que ela criou (lojas, concorrentes ou vendas). Os registros passam a guardar a importação de origem; nas importações antigas, eles são achados pelo horário de criação.
+- Número da versão no topo: ao clicar, mostra o que mudou em cada versão (a partir deste arquivo). Um ponto avisa quando há versão nova ainda não vista.
 - Backup inclui vendas e ligações filial × loja (backups antigos continuam válidos e não mexem nas vendas).
 
 ### Alterado

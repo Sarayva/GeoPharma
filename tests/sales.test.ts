@@ -210,3 +210,17 @@ describe('correção de importações', () => {
     expect(buildImport(r, (x) => x.actions[0], false, 'imp9').records[0].importId).toBe('imp9')
   })
 })
+
+describe('novidades (CHANGELOG)', () => {
+  it('lê versões, datas, introdução, seções e itens', async () => {
+    const { parseChangelog } = await import('../src/utils/changelog')
+    const { default: md } = await import('../CHANGELOG.md?raw')
+    const releases = parseChangelog(md)
+    expect(releases[0]).toMatchObject({ version: '1.4.0', date: '2026-12-02' })
+    expect(releases.map((r) => r.version)).toContain('1.0.0')
+    expect(releases[0].sections.map((s) => s.title)).toEqual(['Adicionado', 'Alterado'])
+    expect(parseChangelog('# T\n\n## [2.0.0] - 2027-01-01\n\nIntro.\n\n### Corrigido\n\n- Item\n  continua\n')).toEqual([
+      { version: '2.0.0', date: '2027-01-01', intro: ['Intro.'], sections: [{ title: 'Corrigido', items: ['Item continua'] }] },
+    ])
+  })
+})
