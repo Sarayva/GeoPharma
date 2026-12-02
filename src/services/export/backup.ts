@@ -3,7 +3,7 @@ import type { Establishment, EstablishmentData, ImportRecord } from '../../types
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
-import { requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
+import { getLastBackup, requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
 import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
 
@@ -133,6 +133,10 @@ export function restoreBackup(backup: Backup, mode: 'merge' | 'replace'): Promis
       await db.establishments.bulkPut([...plan.added, ...plan.updated])
     }
     await db.imports.bulkPut(backup.imports)
+    // O arquivo restaurado é um backup: registra a data dele se for mais recente que a conhecida.
+    // A restauração em si conta como alteração, então o alerta pede um backup novo.
+    const known = await getLastBackup()
+    if (backup.generatedAt && (!known || Date.parse(backup.generatedAt) > Date.parse(known))) await setLastBackup(backup.generatedAt)
     await touchLastChange()
   })
 }
