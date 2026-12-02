@@ -1,3 +1,4 @@
+import { OPERATING_AREA } from '../constants/validation'
 import type { Position } from '../types/establishment'
 
 export function isValidPosition(lat: unknown, lng: unknown): boolean {
@@ -10,15 +11,20 @@ export function isValidPosition(lat: unknown, lng: unknown): boolean {
   )
 }
 
+/** Dentro da área de atuação (retângulo do Paraná, em constants/validation.ts). */
+export const isInOperatingArea = (lat: number, lng: number) =>
+  lat >= OPERATING_AREA.minLat && lat <= OPERATING_AREA.maxLat &&
+  lng >= OPERATING_AREA.minLng && lng <= OPERATING_AREA.maxLng
+
+/**
+ * Posição para o mapa. Coordenadas fora da área de atuação continuam gravadas (para correção),
+ * mas não são plotadas: contam como "sem localização".
+ */
 export function getPosition(e: { latitude: number | null; longitude: number | null }): Position | null {
-  return isValidPosition(e.latitude, e.longitude)
+  return isValidPosition(e.latitude, e.longitude) && isInOperatingArea(e.latitude as number, e.longitude as number)
     ? { latitude: e.latitude as number, longitude: e.longitude as number }
     : null
 }
-
-/** Retângulo aproximado do território brasileiro. */
-export const isInBrazil = (lat: number, lng: number) =>
-  lat >= -34 && lat <= 5.5 && lng >= -74.1 && lng <= -28.5
 
 /** Aceita "-23.55" e "-23,55". Qualquer outro formato retorna null. */
 export function parseCoordinate(text: string): number | null {
@@ -35,7 +41,10 @@ export type CoordinateCheck =
   | { kind: 'ok'; position: Position }
   | { kind: 'invalid'; message: string }
 
-/** Valida um par de coordenadas digitado ou lido de planilha. */
+/**
+ * Formato de um par digitado no formulário. A área de atuação não é exigida aqui: fora dela o
+ * registro é salvo com pendência bloqueante, igual à importação.
+ */
 export function checkCoordinates(latText: string, lngText: string): CoordinateCheck {
   if (!latText.trim() && !lngText.trim()) return { kind: 'empty' }
   if (!latText.trim() || !lngText.trim())
@@ -45,12 +54,5 @@ export function checkCoordinates(latText: string, lngText: string): CoordinateCh
   if (lat === null || lng === null)
     return { kind: 'invalid', message: 'Coordenadas em formato incorreto' }
   if (!isValidPosition(lat, lng)) return { kind: 'invalid', message: 'Coordenadas inválidas' }
-  if (!isInBrazil(lat, lng))
-    return {
-      kind: 'invalid',
-      message: isInBrazil(lng, lat)
-        ? 'Latitude e longitude parecem invertidas'
-        : 'Coordenadas fora do Brasil',
-    }
   return { kind: 'ok', position: { latitude: lat, longitude: lng } }
 }

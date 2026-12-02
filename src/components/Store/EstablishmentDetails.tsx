@@ -1,22 +1,38 @@
 import { LOCATION_LABEL } from '../../constants/establishment'
+import { formatCnpj, formatZip } from '../../services/validation/normalize'
+import type { Issue } from '../../services/validation/rules'
 import type { Establishment } from '../../types/establishment'
-import { formatPosition, getPosition } from '../../utils/coordinates'
+import { formatPosition, getPosition, isValidPosition } from '../../utils/coordinates'
 import { displayAddress } from '../../utils/establishment'
 import { formatDateTime } from '../../utils/text'
+import { IssueBadge, IssueList } from '../Common/IssueList'
 import { TypeMark } from '../Common/TypeMark'
 
-/** `brick`: texto já resolvido a partir das coordenadas atuais. */
-export function EstablishmentDetails({ item, brick }: { item: Establishment; brick: string }) {
+interface Props {
+  item: Establishment
+  /** Texto já resolvido a partir das coordenadas atuais. */
+  brick: string
+  issues: Issue[]
+}
+
+function coordinatesText(item: Establishment): string {
   const position = getPosition(item)
+  if (position) return formatPosition(position)
+  if (isValidPosition(item.latitude, item.longitude))
+    return `${formatPosition({ latitude: item.latitude!, longitude: item.longitude! })} (fora do mapa)`
+  return 'Sem localização'
+}
+
+export function EstablishmentDetails({ item, brick, issues }: Props) {
   const rows: [string, string][] = [
-    ['Código', item.externalCode],
+    ['Código', formatCnpj(item.externalCode)],
     ['Bandeira', item.brand],
     ['Categoria', item.category],
     ['Endereço', displayAddress(item)],
     ['Município', [item.city, item.state].filter(Boolean).join(' - ')],
-    ['CEP', item.zipCode],
+    ['CEP', formatZip(item.zipCode)],
     ['Brick', brick],
-    ['Coordenadas', position ? formatPosition(position) : 'Sem localização'],
+    ['Coordenadas', coordinatesText(item)],
     ['Origem da localização', item.locationSource ? LOCATION_LABEL[item.locationSource] : ''],
     ['Observações', item.notes],
     ['Atualizado em', formatDateTime(item.updatedAt)],
@@ -24,7 +40,12 @@ export function EstablishmentDetails({ item, brick }: { item: Establishment; bri
   return (
     <div className="details">
       <TypeMark type={item.type} />
-      <h2>{item.name}</h2>
+      <h2>{item.name} <IssueBadge issues={issues} /></h2>
+      {issues.length > 0 && (
+        <div className="pendencies">
+          <IssueList issues={issues} />
+        </div>
+      )}
       <dl>
         {rows.map(([k, v]) => (
           <div key={k}>

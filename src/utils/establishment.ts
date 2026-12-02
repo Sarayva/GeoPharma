@@ -1,4 +1,5 @@
 import type { Establishment, EstablishmentData } from '../types/establishment'
+import { normalizeCode } from '../services/validation/normalize'
 import { getPosition } from './coordinates'
 import { normalize } from './text'
 
@@ -14,7 +15,8 @@ export function displayAddress(e: AddressParts): string {
 export const cityKey = (e: Pick<EstablishmentData, 'city' | 'state'>) =>
   e.city ? `${normalize(e.city)}|${normalize(e.state)}` : ''
 
-export const codeKey = (code: string) => code.trim().toLowerCase()
+/** Chave de comparação de código/CNPJ: "00.477.061/0013-88" = "00477061001388". */
+export const codeKey = (code: string) => normalizeCode(code).toLowerCase()
 
 /** Chave de possível duplicidade de concorrentes: nome + endereço + município. */
 export const competitorKey = (e: AddressParts & { name: string }) =>

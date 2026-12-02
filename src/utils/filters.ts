@@ -12,20 +12,30 @@ export interface Filters {
   location: '' | 'missing' | 'located'
   /** Código do brick, OUTSIDE_BRICKS ou vazio. */
   brick: string
+  /** 'yes': só registros com pendências. */
+  pending: '' | 'yes'
 }
 
 export const OUTSIDE_BRICKS = 'fora'
 
 export const EMPTY_FILTERS: Filters = {
-  query: '', type: '', state: '', city: '', brand: '', category: '', location: '', brick: '',
+  query: '', type: '', state: '', city: '', brand: '', category: '', location: '', brick: '', pending: '',
 }
 
 /** Brick do estabelecimento (derivado das coordenadas), quando os bricks estão carregados. */
 export type BrickLookup = (e: Establishment) => { code: string } | null
 
-export function applyFilters(items: Establishment[], f: Filters, brickOf?: BrickLookup): Establishment[] {
+/** Informações derivadas (calculadas fora do registro) usadas por alguns filtros. */
+export interface FilterContext {
+  brickOf?: BrickLookup
+  issuesOf?: (e: Establishment) => readonly unknown[]
+}
+
+export function applyFilters(items: Establishment[], f: Filters, { brickOf, issuesOf }: FilterContext = {}): Establishment[] {
   const q = normalize(f.query)
   const rawQuery = f.query.trim().toLowerCase()
+  // CNPJ é gravado só com dígitos: "00.477.061/0013" também encontra.
+  const digitQuery = /\d{3}/.test(rawQuery) && /^[\d.\-/\s]+$/.test(rawQuery) ? rawQuery.replace(/\D/g, '') : ''
   const brickMatches = (e: Establishment) => {
     // Sem coordenadas não há brick: o registro fica fora de qualquer filtro de brick.
     if (!f.brick) return true
@@ -42,9 +52,11 @@ export function applyFilters(items: Establishment[], f: Filters, brickOf?: Brick
       (!f.brand || normalize(e.brand) === f.brand) &&
       (!f.category || normalize(e.category) === f.category) &&
       (!f.location || isUnlocated(e) === (f.location === 'missing')) &&
+      (!f.pending || (issuesOf?.(e).length ?? 0) > 0) &&
       (!rawQuery ||
         (q !== '' && normalize(e.name).includes(q)) ||
-        e.externalCode.toLowerCase().includes(rawQuery)),
+        e.externalCode.toLowerCase().includes(rawQuery) ||
+        (digitQuery !== '' && e.externalCode.includes(digitQuery))),
   )
 }
 

@@ -65,6 +65,11 @@ export function FilterFields({ items, filters, onChange, bricks, showType, showL
           options={[{ value: 'missing', label: 'Sem coordenadas' }, { value: 'located', label: 'Com coordenadas' }]}
           onChange={(v) => set({ location: v as Filters['location'] })} />
       )}
+      {showLocation && (
+        <Select label="Pendências" value={filters.pending} all="Todas"
+          options={[{ value: 'yes', label: 'Só com pendências' }]}
+          onChange={(v) => set({ pending: v as Filters['pending'] })} />
+      )}
     </>
   )
 }

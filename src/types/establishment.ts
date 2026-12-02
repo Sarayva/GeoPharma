@@ -1,5 +1,6 @@
 export type EstablishmentType = 'OWN' | 'COMPETITOR'
-export type LocationSource = 'COORDINATES' | 'GEOCODING' | 'MANUAL'
+/** AUTO_CORRECTED: corrigida na importação (separador ou sinal); pede conferência no mapa. */
+export type LocationSource = 'COORDINATES' | 'GEOCODING' | 'MANUAL' | 'AUTO_CORRECTED'
 
 /** Formato interno único, independente da origem do dado (seção 6 da especificação). */
 export interface Establishment {

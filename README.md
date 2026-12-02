@@ -37,6 +37,20 @@ Bricks com várias partes são aceitos; partes e furos menores que a tolerância
 Regra de seleção: toda cidade com loja deve aparecer com todos os seus bricks (por isso Paranavaí tem 1870 e 1871).
 O brick de cada estabelecimento é calculado no navegador a partir das coordenadas e nunca é gravado.
 
+## Validação
+
+Regras em `src/services/validation/` (funções puras, com testes em `tests/`):
+
+| Nível | Efeito | Exemplos |
+|---|---|---|
+| Erro | A linha não é importada | Nome ausente |
+| Bloqueante | Importa, mas não aparece no mapa | Sem coordenadas; fora do Paraná |
+| Aviso | Importa e aparece no mapa | CNPJ, CEP, número, coordenada corrigida ou idêntica |
+
+- Área de atuação (retângulo do PR): `src/constants/validation.ts`.
+- Faixas de CEP por cidade: `src/constants/cepRanges.ts`. Cidade fora da tabela não gera aviso.
+- Municípios do PR (grafia oficial do IBGE): `src/constants/municipiosPR.ts`.
+
 ## Rede
 
 | Destino | O que é enviado |

@@ -9,6 +9,7 @@ export const LOCATION_LABEL: Record<LocationSource, string> = {
   COORDINATES: 'Coordenadas informadas',
   GEOCODING: 'Geocodificação do endereço',
   MANUAL: 'Definida manualmente',
+  AUTO_CORRECTED: 'Corrigida automaticamente (conferir)',
 }
 
 /** Sugestões de categoria. O campo é livre; este é o único lugar a alterar. */

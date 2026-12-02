@@ -1,5 +1,5 @@
 import type { Establishment, EstablishmentData, ImportRecord, Position } from '../../types/establishment'
-import { getPosition } from '../../utils/coordinates'
+import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from './db'
 
@@ -57,11 +57,11 @@ export function deleteEstablishment(id: string): Promise<void> {
   })
 }
 
-/** Grava a posição geocodificada apenas se o registro continuar sem coordenadas válidas. */
+/** Grava a posição geocodificada apenas se o registro continuar sem nenhuma coordenada. */
 export function setGeocodedPosition(id: string, position: Position): Promise<boolean> {
   return db.transaction('rw', db.establishments, db.settings, async () => {
     const current = await db.establishments.get(id)
-    if (!current || getPosition(current)) return false
+    if (!current || isValidPosition(current.latitude, current.longitude)) return false
     await db.establishments.put({
       ...current, ...position, locationSource: 'GEOCODING', updatedAt: new Date().toISOString(),
     })

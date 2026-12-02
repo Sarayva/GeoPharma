@@ -1,9 +1,12 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { CATEGORIES, EMPTY_DATA, FIELD_LABEL, STATES, TEXT_FIELDS } from '../../constants/establishment'
+import { CATEGORIES, EMPTY_DATA, FIELD_LABEL, STATES } from '../../constants/establishment'
 import { canGeocode, geocode } from '../../services/geocoding/geocoder'
+import { formatCnpj, formatZip, normalizeData } from '../../services/validation/normalize'
+import { recordIssues } from '../../services/validation/rules'
 import type { EstablishmentData, LocationSource, Position, TextField } from '../../types/establishment'
-import { checkCoordinates, getPosition } from '../../utils/coordinates'
+import { checkCoordinates } from '../../utils/coordinates'
 import { errorMessage } from '../../utils/text'
+import { IssueList } from '../Common/IssueList'
 
 interface Props {
   initial: EstablishmentData
@@ -19,7 +22,10 @@ interface Props {
 /** Formulário único para lojas próprias e concorrentes. */
 export function EstablishmentForm({ initial, picked, brands, submitLabel, onPosition, onSubmit, onCancel }: Props) {
   const uid = useId()
-  const [form, setForm] = useState<EstablishmentData>(() => ({ ...EMPTY_DATA, ...initial }))
+  // CNPJ e CEP são gravados só com dígitos e exibidos formatados.
+  const [form, setForm] = useState<EstablishmentData>(() => ({
+    ...EMPTY_DATA, ...initial, externalCode: formatCnpj(initial.externalCode), zipCode: formatZip(initial.zipCode),
+  }))
   const [lat, setLat] = useState(() => initial.latitude?.toString() ?? '')
   const [lng, setLng] = useState(() => initial.longitude?.toString() ?? '')
   const [source, setSource] = useState<LocationSource | null>(initial.locationSource)
@@ -77,16 +83,9 @@ export function EstablishmentForm({ initial, picked, brands, submitLabel, onPosi
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError('')
-    const data = { ...form }
-    for (const f of TEXT_FIELDS) data[f] = data[f].trim()
+    const { data, problem } = assemble()
     if (!data.name) return setError('Informe o nome do estabelecimento.')
-    const check = checkCoordinates(lat, lng)
-    if (check.kind === 'invalid') return setError(`${check.message}.`)
-    const position = check.kind === 'ok' ? check.position : null
-    const before = getPosition(initial)
-    const same = position && before && position.latitude === before.latitude && position.longitude === before.longitude
-    Object.assign(data, position ?? { latitude: null, longitude: null })
-    data.locationSource = !position ? null : same && source === 'MANUAL' ? initial.locationSource : source
+    if (problem) return setError(`${problem}.`)
     setBusy(true)
     try {
       await onSubmit(data)
@@ -95,6 +94,19 @@ export function EstablishmentForm({ initial, picked, brands, submitLabel, onPosi
       setBusy(false)
     }
   }
+
+  /** Registro como será gravado: normalizado, com as coordenadas e a origem resolvidas. */
+  function assemble(): { data: EstablishmentData; problem: string } {
+    const data = normalizeData(form)
+    const check = checkCoordinates(lat, lng)
+    const position = check.kind === 'ok' ? check.position : null
+    const sameAsBefore = position && initial.latitude === position.latitude && initial.longitude === position.longitude
+    Object.assign(data, position ?? { latitude: null, longitude: null })
+    data.locationSource = !position ? null : sameAsBefore && source === 'MANUAL' ? initial.locationSource : source
+    return { data, problem: check.kind === 'invalid' ? check.message : '' }
+  }
+  // Mesmas regras da importação, recalculadas enquanto o usuário digita.
+  const preview = recordIssues(assemble().data).filter((i) => i.code !== 'NAME_MISSING')
 
   const text = (f: TextField, className = '', list?: string[]) => (
     <label className={`field ${className}`}>
@@ -146,6 +158,12 @@ export function EstablishmentForm({ initial, picked, brands, submitLabel, onPosi
         <span>Observações</span>
         <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </label>
+      {preview.length > 0 && (
+        <div className="pendencies full" aria-live="polite">
+          <strong>Pendências ao salvar</strong>
+          <IssueList issues={preview} />
+        </div>
+      )}
       {message && <p className="notice full" role="status">{message}</p>}
       {error && <p className="notice error full" role="alert">{error}</p>}
       <div className="actions end full">
