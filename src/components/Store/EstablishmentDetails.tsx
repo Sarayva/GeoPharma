@@ -5,7 +5,8 @@ import { displayAddress } from '../../utils/establishment'
 import { formatDateTime } from '../../utils/text'
 import { TypeMark } from '../Common/TypeMark'
 
-export function EstablishmentDetails({ item }: { item: Establishment }) {
+/** `brick`: texto já resolvido a partir das coordenadas atuais. */
+export function EstablishmentDetails({ item, brick }: { item: Establishment; brick: string }) {
   const position = getPosition(item)
   const rows: [string, string][] = [
     ['Código', item.externalCode],
@@ -14,6 +15,7 @@ export function EstablishmentDetails({ item }: { item: Establishment }) {
     ['Endereço', displayAddress(item)],
     ['Município', [item.city, item.state].filter(Boolean).join(' - ')],
     ['CEP', item.zipCode],
+    ['Brick', brick],
     ['Coordenadas', position ? formatPosition(position) : 'Sem localização'],
     ['Origem da localização', item.locationSource ? LOCATION_LABEL[item.locationSource] : ''],
     ['Observações', item.notes],

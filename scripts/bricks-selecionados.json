@@ -1,0 +1,4 @@
+{
+  "descricao": "Bricks IQVIA exibidos no GeoPharma (CODFINAL_BRICK). Inclua um código e rode npm run build:bricks.",
+  "codigos": ["1850", "1852", "1854", "1855", "1856", "1857", "1858", "1859", "1860", "1861", "1863", "1865", "1870", "1871", "1872"]
+}

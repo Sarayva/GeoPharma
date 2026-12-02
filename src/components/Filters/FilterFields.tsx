@@ -1,11 +1,14 @@
 import { useMemo } from 'react'
+import { brickTitle, type Brick } from '../../services/bricks/bricks'
 import type { Establishment } from '../../types/establishment'
-import { filterOptions, type Filters, type Option } from '../../utils/filters'
+import { filterOptions, OUTSIDE_BRICKS, type Filters, type Option } from '../../utils/filters'
 
 interface Props {
   items: Establishment[]
   filters: Filters
   onChange: (f: Filters) => void
+  /** Bricks disponíveis; o filtro só aparece depois de carregados. */
+  bricks?: Brick[] | null
   showType?: boolean
   showLocation?: boolean
 }
@@ -32,7 +35,7 @@ function Select({ label, value, options, all, onChange }: SelectProps) {
   )
 }
 
-export function FilterFields({ items, filters, onChange, showType, showLocation }: Props) {
+export function FilterFields({ items, filters, onChange, bricks, showType, showLocation }: Props) {
   const o = useMemo(() => filterOptions(items, filters), [items, filters])
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
   return (
@@ -48,6 +51,13 @@ export function FilterFields({ items, filters, onChange, showType, showLocation 
       )}
       <Select label="Estado" value={filters.state} options={o.states} all="Todos" onChange={(state) => set({ state, city: '' })} />
       <Select label="Município" value={filters.city} options={o.cities} all="Todos" onChange={(city) => set({ city })} />
+      {bricks && bricks.length > 0 && (
+        <Select label="Brick" value={filters.brick} all="Todos" onChange={(brick) => set({ brick })}
+          options={[
+            ...bricks.map((b) => ({ value: b.code, label: brickTitle(b) })),
+            { value: OUTSIDE_BRICKS, label: 'Fora dos bricks mapeados' },
+          ]} />
+      )}
       <Select label="Bandeira" value={filters.brand} options={o.brands} all="Todas" onChange={(brand) => set({ brand })} />
       <Select label="Categoria" value={filters.category} options={o.categories} all="Todas" onChange={(category) => set({ category })} />
       {showLocation && (

@@ -19,6 +19,10 @@
   --warning-soft: #fdf2d5;
   --warning: #7a5200;
   --shadow: 0 2px 12px rgb(16 37 45 / 0.16);
+  --brick-fill: #3d5a9e;
+  --brick-line: #3d5a9e;
+  --brick-text: #23396b;
+  --brick-halo: #ffffff;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -36,4 +40,8 @@
   --warning-soft: #40341a;
   --warning: #f2c866;
   --shadow: 0 2px 14px rgb(0 0 0 / 0.5);
+  --brick-fill: #9db4ff;
+  --brick-line: #8fa8f5;
+  --brick-text: #dbe4ff;
+  --brick-halo: #11191d;
 }

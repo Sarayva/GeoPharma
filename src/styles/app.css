@@ -105,6 +105,14 @@ dialog::backdrop { background: rgb(8 18 23 / 0.5); }
 .layers .check { margin: 3px 0; align-items: center; }
 .layers .check b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .layers a { font-size: 13px; }
+.brick-swatch { width: 17px; height: 13px; flex: none; margin-top: 2px; border: 1.5px solid var(--brick-line); background: color-mix(in srgb, var(--brick-fill) 15%, transparent); border-radius: 2px; }
+.brick-popup .maplibregl-popup-content { padding: 10px 14px; border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font: 13px/1.5 'Segoe UI', system-ui, sans-serif; }
+.brick-popup .maplibregl-popup-content strong { display: block; font-size: 14px; padding-right: 14px; }
+.brick-popup .maplibregl-popup-close-button { color: var(--muted); font-size: 18px; }
+.brick-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--surface); }
+.brick-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--surface); }
+.brick-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--surface); }
+.brick-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--surface); }
 .results { list-style: none; margin: 0; padding: 0; }
 .results button { width: 100%; flex-direction: column; align-items: flex-start; gap: 0; border-color: transparent; text-align: left; padding: 5px 6px; }
 .results small { color: var(--muted); font-weight: 400; }

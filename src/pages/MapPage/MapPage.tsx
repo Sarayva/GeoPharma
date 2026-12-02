@@ -8,12 +8,14 @@ import { DeleteDialog } from '../../components/Store/DeleteDialog'
 import { EstablishmentDetails } from '../../components/Store/EstablishmentDetails'
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
 import { useBrands } from '../../hooks/useBrands'
+import { useBricks } from '../../hooks/useBricks'
 import type { Theme } from '../../hooks/useTheme'
+import { brickTitle, findBrick } from '../../services/bricks/bricks'
 import { updateEstablishment } from '../../services/storage/establishments'
 import type { Establishment, Position } from '../../types/establishment'
 import { formatPosition, getPosition } from '../../utils/coordinates'
 import { applyFilters, EMPTY_FILTERS, type Filters } from '../../utils/filters'
-import { errorMessage } from '../../utils/text'
+import { errorMessage, formatNumber } from '../../utils/text'
 
 interface Props {
   items: Establishment[]
@@ -27,7 +29,7 @@ interface Props {
 type Mode = 'view' | 'place' | 'add' | 'edit'
 
 export default function MapPage({ items, theme, filters, onFilters, params }: Props) {
-  const [layers, setLayers] = useState<LayerVisibility>({ OWN: true, COMPETITOR: true })
+  const [layers, setLayers] = useState<LayerVisibility>({ OWN: true, COMPETITOR: true, BRICKS: true })
   const [panelOpen, setPanelOpen] = useState(() => innerWidth > 800)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('view')
@@ -39,9 +41,38 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
   const [error, setError] = useState('')
 
   const brands = useBrands(items)
-  const filtered = useMemo(() => applyFilters(items, filters), [items, filters])
+  const { bricks, brickOf } = useBricks(items)
+  const filtered = useMemo(() => applyFilters(items, filters, brickOf), [items, filters, brickOf])
   const visible = useMemo(() => filtered.filter((e) => layers[e.type]), [filtered, layers])
   const selected = items.find((e) => e.id === selectedId) ?? null
+
+  /** Popup do brick: contagens dentro dele, no resultado filtrado atual. */
+  const describeBrick = useCallback((code: string) => {
+    const brick = bricks?.find((b) => b.code === code)
+    const inside = filtered.filter((e) => brickOf(e)?.code === code)
+    const own = inside.filter((e) => e.type === 'OWN').length
+    const filteredNote = Object.entries(filters).some(([, v]) => v !== '')
+    const root = document.createElement('div')
+    const line = (tag: string, text: string, className = '') => {
+      const el = root.appendChild(document.createElement(tag))
+      el.textContent = text
+      if (className) el.className = className
+    }
+    line('strong', brick ? brickTitle(brick) : code)
+    if (brick && brick.name) line('div', brick.name, 'muted')
+    line('div', `Lojas próprias: ${formatNumber(own)}`)
+    line('div', `Concorrentes: ${formatNumber(inside.length - own)}`)
+    if (filteredNote) line('div', 'Contagem com os filtros atuais.', 'muted')
+    return root
+  }, [bricks, brickOf, filtered, filters])
+
+  /** Texto do brick de uma posição, para o painel de detalhes. */
+  const brickText = (p: Position | null) => {
+    if (!p) return '—'
+    if (!bricks) return 'Carregando…'
+    const b = findBrick(bricks, p.latitude, p.longitude)
+    return b ? brickTitle(b) : 'Fora dos bricks mapeados'
+  }
 
   const reset = useCallback((next: Mode = 'view', position: Position | null = null) => {
     setMode(next)
@@ -102,6 +133,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
         <p><strong>{selected.name}</strong></p>
         <p>Clique no mapa ou arraste o marcador até a posição correta.</p>
         <p className="muted">{draft ? formatPosition(draft) : 'Nenhuma posição marcada.'}</p>
+        {draft && <p className="muted">Brick: {brickText(draft)}</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
         <div className="actions end">
           <button onClick={() => reset()}>Cancelar</button>
@@ -124,7 +156,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
         <button className="icon-button panel-close" aria-label="Fechar detalhes" onClick={() => setSelectedId(null)}>
           <Icon name="close" />
         </button>
-        <EstablishmentDetails item={selected} />
+        <EstablishmentDetails item={selected} brick={brickText(getPosition(selected))} />
         <div className="actions">
           <button className="primary" onClick={() => reset('edit', getPosition(selected))}>Editar</button>
           <button onClick={() => { reset('place', getPosition(selected)); setFocus(getPosition(selected)) }}>Ajustar posição</button>
@@ -135,8 +167,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
 
   return (
     <div className="map-page">
-      <MapView items={visible} theme={theme} selectedId={selectedId} draft={draft} picking={mode !== 'view'}
-        focus={focus} onSelect={onSelect} onPick={onPick} />
+      <MapView items={visible} theme={theme} bricks={bricks} showBricks={layers.BRICKS} describeBrick={describeBrick}
+        selectedId={selectedId} draft={draft} picking={mode !== 'view'} focus={focus} onSelect={onSelect} onPick={onPick} />
 
       <div className="map-tools">
         <button onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}><Icon name="filter" />Filtros</button>
@@ -147,8 +179,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
 
       {panelOpen && (
         <aside className="map-panel filters" aria-label="Filtros">
-          <LayerControl filtered={filtered} visible={layers} onChange={setLayers} />
-          <FilterFields items={items} filters={filters} onChange={onFilters} showType />
+          <LayerControl filtered={filtered} visible={layers} onChange={setLayers} brickCount={bricks?.length ?? null} />
+          <FilterFields items={items} filters={filters} onChange={onFilters} bricks={bricks} showType />
           <button onClick={() => onFilters(EMPTY_FILTERS)}>Limpar filtros</button>
           {filters.query.trim() && (
             <ul className="results">
