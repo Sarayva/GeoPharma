@@ -296,3 +296,23 @@ describe('inativação (P4)', () => {
     expect(parseBackup(text).establishments[0].active).toBe(true)
   })
 })
+
+describe('posição conferida (P5)', () => {
+  const base = { name: 'X', externalCode: '00477061001388', zipCode: '87010000', city: 'Maringá', number: '1', latitude: -23.42, longitude: -51.93 }
+  it('coordenada corrigida avisa até ser conferida', () => {
+    const codes = (p: Partial<Establishment>) => recordIssues(make({ ...base, ...p })).map((i) => i.code)
+    expect(codes({ locationSource: 'AUTO_CORRECTED', locationConfirmedAt: null })).toContain('COORDINATE_CORRECTED')
+    expect(codes({ locationSource: 'AUTO_CORRECTED', locationConfirmedAt: '2026-12-02T10:00:00Z' })).not.toContain('COORDINATE_CORRECTED')
+  })
+  it('importação que troca a coordenada desfaz a conferência', () => {
+    const cur = make({ ...base, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00Z' })
+    const data = { ...EMPTY_DATA, name: 'X', latitude: -24, longitude: -52, locationSource: 'COORDINATES' as const }
+    expect(mergeRecord(cur, data, false).locationConfirmedAt).toBe('2026-12-01T00:00:00Z')
+    expect(mergeRecord(cur, data, true).locationConfirmedAt).toBe(null)
+  })
+  it('backup preserva a data de conferência', () => {
+    const e = make({ ...base, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00.000Z' })
+    const text = JSON.stringify({ app: 'GeoPharma', version: 1, generatedAt: '2026-12-02', establishments: [e] })
+    expect(parseBackup(text).establishments[0].locationConfirmedAt).toBe('2026-12-01T00:00:00.000Z')
+  })
+})

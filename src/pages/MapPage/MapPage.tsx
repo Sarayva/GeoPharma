@@ -99,6 +99,19 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
     history.replaceState(null, '', '#/mapa')
   }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Esc cancela "Posicionar", "Ajustar posição" e "Cadastrar concorrente" sem gravar nada.
+  // Com um diálogo aberto, o Esc pertence ao diálogo.
+  useEffect(() => {
+    if (mode !== 'place' && mode !== 'add') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      reset()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [mode, reset])
+
   const onSelect = useCallback((id: string | null) => {
     setSelectedId(id)
     setError('')
@@ -111,7 +124,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
   const savePosition = async () => {
     if (!selected || !draft) return
     try {
-      await updateEstablishment(selected.id, { ...draft, locationSource: 'MANUAL' })
+      await updateEstablishment(selected.id, { ...draft, locationSource: 'MANUAL', locationConfirmedAt: new Date().toISOString() })
       reset()
     } catch (e) {
       setError(errorMessage(e))
@@ -126,7 +139,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
     ) : (
       <>
         <h2>Novo concorrente</h2>
-        <p>Clique no mapa na posição do estabelecimento.</p>
+        <p>Clique no mapa na posição do estabelecimento. Esc cancela.</p>
         <div className="actions end"><button onClick={() => reset()}>Cancelar</button></div>
       </>
     )
@@ -135,7 +148,7 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
       <>
         <h2>Ajustar posição</h2>
         <p><strong>{selected.name}</strong></p>
-        <p>Clique no mapa ou arraste o marcador até a posição correta.</p>
+        <p>Clique no mapa ou arraste o marcador até a posição correta. Esc cancela.</p>
         <p className="muted">{draft ? formatPosition(draft) : 'Nenhuma posição marcada.'}</p>
         {draft && <p className="muted">Brick: {brickText(draft)}</p>}
         {error && <p className="notice error" role="alert">{error}</p>}
@@ -162,8 +175,8 @@ export default function MapPage({ items, theme, filters, onFilters, params }: Pr
         </button>
         <EstablishmentDetails item={selected} brick={brickText(getPosition(selected))} issues={issuesOf(selected)} />
         <div className="actions">
-          {selected.locationSource === 'AUTO_CORRECTED' && getPosition(selected) && (
-            <button title="A posição corrigida está certa no mapa" onClick={() => updateEstablishment(selected.id, { locationSource: 'COORDINATES' }).catch((e) => setError(errorMessage(e)))}>
+          {selected.locationSource === 'AUTO_CORRECTED' && !selected.locationConfirmedAt && getPosition(selected) && (
+            <button title="A posição corrigida está certa no mapa" onClick={() => updateEstablishment(selected.id, { locationConfirmedAt: new Date().toISOString() }).catch((e) => setError(errorMessage(e)))}>
               Confirmar posição
             </button>
           )}

@@ -4,7 +4,7 @@ import type { Issue } from '../../services/validation/rules'
 import type { Establishment } from '../../types/establishment'
 import { formatPosition, getPosition, isValidPosition } from '../../utils/coordinates'
 import { displayAddress, isActive } from '../../utils/establishment'
-import { formatDateTime } from '../../utils/text'
+import { formatDate, formatDateTime } from '../../utils/text'
 import { IssueBadge, IssueList } from '../Common/IssueList'
 import { TypeMark } from '../Common/TypeMark'
 
@@ -34,6 +34,7 @@ export function EstablishmentDetails({ item, brick, issues }: Props) {
     ['Brick', brick],
     ['Coordenadas', coordinatesText(item)],
     ['Origem da localização', item.locationSource ? LOCATION_LABEL[item.locationSource] : ''],
+    ['Posição confirmada', item.locationConfirmedAt ? `Posição confirmada em ${formatDate(item.locationConfirmedAt)}` : ''],
     ['Observações', item.notes],
     ['Atualizado em', formatDateTime(item.updatedAt)],
   ]

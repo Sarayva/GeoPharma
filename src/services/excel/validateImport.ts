@@ -97,6 +97,7 @@ export function mergeRecord(current: Establishment, data: EstablishmentData, rep
     merged.latitude = data.latitude
     merged.longitude = data.longitude
     merged.locationSource = data.locationSource
+    merged.locationConfirmedAt = null
   }
   return merged
 }

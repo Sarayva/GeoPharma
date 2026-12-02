@@ -74,7 +74,7 @@ export function setGeocodedPosition(id: string, position: Position): Promise<boo
     const current = await db.establishments.get(id)
     if (!current || isValidPosition(current.latitude, current.longitude)) return false
     await db.establishments.put({
-      ...current, ...position, locationSource: 'GEOCODING', updatedAt: new Date().toISOString(),
+      ...current, ...position, locationSource: 'GEOCODING', locationConfirmedAt: null, updatedAt: new Date().toISOString(),
     })
     await touch()
     return true

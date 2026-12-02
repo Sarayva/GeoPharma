@@ -17,7 +17,7 @@ interface Props {
 
 /** Cadastro a partir do mapa, com aviso de possível duplicidade antes de gravar. */
 export function NewCompetitor({ items, brands, position, onPosition, onSaved, onCancel }: Props) {
-  const [initial] = useState<EstablishmentData>(() => ({ ...EMPTY_DATA, ...position, locationSource: 'MANUAL' }))
+  const [initial] = useState<EstablishmentData>(() => ({ ...EMPTY_DATA, ...position, locationSource: 'MANUAL', locationConfirmedAt: new Date().toISOString() }))
   const [duplicate, setDuplicate] = useState<EstablishmentData | null>(null)
 
   const save = async (data: EstablishmentData) => onSaved((await createEstablishment(data)).id)
@@ -32,7 +32,7 @@ export function NewCompetitor({ items, brands, position, onPosition, onSaved, on
   return (
     <>
       <h2>Novo concorrente</h2>
-      <p className="muted">Clique no mapa ou arraste o marcador para ajustar a posição.</p>
+      <p className="muted">Clique no mapa ou arraste o marcador para ajustar a posição. Esc cancela.</p>
       <EstablishmentForm initial={initial} picked={position} brands={brands} submitLabel="Cadastrar"
         onPosition={onPosition} onSubmit={submit} onCancel={onCancel} />
       {duplicate && (

@@ -21,6 +21,12 @@ export interface Establishment {
   latitude: number | null
   longitude: number | null
   locationSource: LocationSource | null
+  /**
+   * Quando alguém conferiu a posição no mapa (posição manual ou "Confirmar posição").
+   * null quando a coordenada veio de planilha ou geocodificação e ainda não foi conferida.
+   * Registros anteriores à 1.3.0 podem não ter o campo (tratado como null).
+   */
+  locationConfirmedAt: string | null
   notes: string
   /** false = inativado: fica fora do mapa e das contagens, mas não é apagado. */
   active: boolean

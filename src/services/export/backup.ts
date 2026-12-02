@@ -59,6 +59,7 @@ function parseEstablishment(v: unknown, index: number): Establishment {
     data.latitude = v.latitude as number
     data.longitude = v.longitude as number
     data.locationSource = source === 'GEOCODING' || source === 'MANUAL' || source === 'AUTO_CORRECTED' ? source : 'COORDINATES'
+    data.locationConfirmedAt = isDate(v.locationConfirmedAt) ? v.locationConfirmedAt : null
   }
   // Backups antigos guardavam CNPJ e CEP formatados.
   // Backups anteriores à 1.3.0 não têm o campo: tudo ativo.
