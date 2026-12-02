@@ -6,6 +6,7 @@ import { addressKey } from '../validation/address'
 import { findDuplicates, type DuplicateKind, type RowAction } from '../validation/duplicates'
 import { normalizeData, parseCoordinate } from '../validation/normalize'
 import { coordinateKey, identicalCoordinateIssue, recordIssues, sortIssues, type Issue } from '../validation/rules'
+import { normalize } from '../../utils/text'
 import type { ColumnMapping, ImportField } from './columnMapping'
 import type { SheetRow } from './workbookReader'
 
@@ -20,6 +21,8 @@ export interface ImportRow {
   duplicate: DuplicateKind | null
   /** Ações permitidas; a primeira é a padrão. */
   actions: RowAction[]
+  /** Texto da coluna de pendências da planilha (acrescentado às observações ao gravar). */
+  sheetNote: string
 }
 
 /** Converte a linha no formato interno, já normalizado, com as pendências só da leitura. */
@@ -28,6 +31,7 @@ function readRow(row: SheetRow, mapping: ColumnMapping, type: EstablishmentType)
   const raw: EstablishmentData = { ...EMPTY_DATA, type }
   for (const f of TEXT_FIELDS) raw[f] = cell(f)
   const data = normalizeData(raw)
+  const sheetNote = cell('sheetNotes').replace(/\s+/g, ' ')
   const issues: Issue[] = []
   if (data.state && !STATES.includes(data.state))
     issues.push({ code: 'STATE_UNKNOWN', level: 'WARNING', message: `UF não reconhecida: ${data.state}`, field: 'state' })
@@ -43,8 +47,9 @@ function readRow(row: SheetRow, mapping: ColumnMapping, type: EstablishmentType)
     issues.push({ code: 'COORDINATE_FORMAT', level: 'BLOCKING', message: `Coordenada em formato incorreto (${latText || '—'}; ${lngText || '—'})`, field: 'latitude' })
   }
   // A mensagem de formato já explica a falta de coordenadas.
-  const own = recordIssues(data).filter((i) => !(i.code === 'NO_COORDINATES' && issues.some((x) => x.code === 'COORDINATE_FORMAT')))
-  return { data, issues: [...issues, ...own] }
+  // Pendências calculadas como o registro ficará depois de gravado (com o texto da planilha).
+  const own = recordIssues(applySheetNote(data, sheetNote)).filter((i) => !(i.code === 'NO_COORDINATES' && issues.some((x) => x.code === 'COORDINATE_FORMAT')))
+  return { data, sheetNote, issues: [...issues, ...own] }
 }
 
 /** Valida todas as linhas contra a própria planilha e contra os registros já cadastrados. */
@@ -81,6 +86,7 @@ export function validateRows(
       match: dup?.match ?? null,
       duplicate: dup?.kind ?? null,
       actions: !eligible(issues) ? ['skip'] : (dup?.actions ?? ['create', 'skip']),
+      sheetNote: r.sheetNote,
     }
   })
 }
@@ -91,7 +97,10 @@ export function validateRows(
  */
 export function mergeRecord(current: Establishment, data: EstablishmentData, replaceCoordinates: boolean): Establishment {
   const merged = { ...current, updatedAt: new Date().toISOString() }
-  for (const f of TEXT_FIELDS) if (data[f]) merged[f] = data[f]
+  for (const f of TEXT_FIELDS) if (data[f] && f !== 'notes') merged[f] = data[f]
+  // Observações se acumulam: o texto novo é acrescentado, sem apagar nem repetir.
+  if (data.notes && !normalize(current.notes).includes(normalize(data.notes)))
+    merged.notes = [current.notes, data.notes].filter(Boolean).join('\n')
   const incoming = data.latitude !== null && data.longitude !== null && isValidPosition(data.latitude, data.longitude)
   if (incoming && (replaceCoordinates || !getPosition(current))) {
     merged.latitude = data.latitude
@@ -102,6 +111,26 @@ export function mergeRecord(current: Establishment, data: EstablishmentData, rep
   return merged
 }
 
+const CORRECTED_NOTE = 'coordenada corrigida automaticamente'
+
+/** Prefixo dos textos acrescentados pela importação: "[Importação dd/mm/aaaa] ". */
+export const importNotePrefix = (date: Date) => `[Importação ${date.toLocaleDateString('pt-BR')}] `
+
+/**
+ * Acrescenta o texto da planilha às observações (sem apagar e sem repetir o mesmo texto,
+ * qualquer que seja a data do prefixo). Se o texto avisar de coordenada corrigida, marca o
+ * registro como AUTO_CORRECTED enquanto a posição não tiver sido conferida.
+ */
+export function applySheetNote<T extends EstablishmentData>(e: T, note: string, date = new Date()): T {
+  if (!note) return e
+  const out = { ...e }
+  if (!normalize(e.notes).includes(normalize(note)))
+    out.notes = [e.notes, importNotePrefix(date) + note].filter(Boolean).join('\n')
+  const hasPosition = e.latitude !== null && e.longitude !== null && isValidPosition(e.latitude, e.longitude)
+  if (normalize(note).includes(CORRECTED_NOTE) && hasPosition && !e.locationConfirmedAt) out.locationSource = 'AUTO_CORRECTED'
+  return out
+}
+
 export function buildImport(rows: ImportRow[], actionOf: (r: ImportRow) => RowAction, replaceCoordinates: boolean) {
   const records: Establishment[] = []
   let created = 0
@@ -110,10 +139,10 @@ export function buildImport(rows: ImportRow[], actionOf: (r: ImportRow) => RowAc
   for (const row of rows) {
     const action = actionOf(row)
     if (action === 'create') {
-      records.push(buildEstablishment(row.data))
+      records.push(buildEstablishment(applySheetNote(row.data, row.sheetNote)))
       created++
     } else if (action === 'update' && row.match) {
-      records.push(mergeRecord(row.match, row.data, replaceCoordinates))
+      records.push(applySheetNote(mergeRecord(row.match, row.data, replaceCoordinates), row.sheetNote))
       updated++
     } else skipped++
   }

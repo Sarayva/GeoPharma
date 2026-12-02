@@ -25,7 +25,7 @@ export const TEXT_FIELDS: TextField[] = [
   'neighborhood', 'city', 'state', 'zipCode', 'notes',
 ]
 
-export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude', string> = {
+export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude' | 'sheetNotes', string> = {
   externalCode: 'Código',
   name: 'Nome',
   brand: 'Bandeira',
@@ -40,6 +40,7 @@ export const FIELD_LABEL: Record<TextField | 'latitude' | 'longitude', string> =
   notes: 'Observações',
   latitude: 'Latitude',
   longitude: 'Longitude',
+  sheetNotes: 'Pendências (acrescentar às observações)',
 }
 
 export const EMPTY_DATA: EstablishmentData = {

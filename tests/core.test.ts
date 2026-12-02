@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_DATA } from '../src/constants/establishment'
 import { detectHeader, suggestMapping } from '../src/services/excel/columnMapping'
 import { openWorkbook, sheetToMatrix } from '../src/services/excel/parseWorkbook'
-import { buildImport, mergeRecord, validateRows } from '../src/services/excel/validateImport'
+import { applySheetNote, buildImport, mergeRecord, validateRows } from '../src/services/excel/validateImport'
 import { parseBackup, planMerge } from '../src/services/export/backup'
 import { buildQuery } from '../src/services/geocoding/geocoder'
 import { findBrick, parseBricks } from '../src/services/bricks/bricks'
@@ -314,5 +314,35 @@ describe('posição conferida (P5)', () => {
     const e = make({ ...base, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00.000Z' })
     const text = JSON.stringify({ app: 'GeoPharma', version: 1, generatedAt: '2026-12-02', establishments: [e] })
     expect(parseBackup(text).establishments[0].locationConfirmedAt).toBe('2026-12-01T00:00:00.000Z')
+  })
+})
+
+describe('pendências da planilha (P6)', () => {
+  const COLS = { ...MAP, notes: 5, sheetNotes: 6 }
+  const NOTE = 'CNPJ ausente | Coordenada corrigida automaticamente (separador decimal/sinal perdido) – conferir no mapa'
+  it('PENDENCIAS é reconhecida e associada às observações', () => {
+    expect(suggestMapping(['NOME', 'OBSERVACOES', 'PENDENCIAS'])).toMatchObject({ name: 0, notes: 1, sheetNotes: 2 })
+  })
+  it('acrescenta com prefixo, marca coordenada corrigida e não repete ao reimportar', () => {
+    const date = new Date(2026, 11, 2)
+    const created = applySheetNote({ ...EMPTY_DATA, name: 'A', notes: 'obs antiga', latitude: -23.4, longitude: -51.9, locationSource: 'COORDINATES' }, NOTE, date)
+    expect(created.notes).toBe(`obs antiga\n[Importação 02/12/2026] ${NOTE}`)
+    expect(created.locationSource).toBe('AUTO_CORRECTED')
+    const again = applySheetNote(created, NOTE, new Date(2026, 11, 9))
+    expect(again.notes).toBe(created.notes)
+  })
+  it('posição já conferida não volta para a fila', () => {
+    const ok = applySheetNote({ ...EMPTY_DATA, name: 'A', latitude: -23.4, longitude: -51.9, locationSource: 'MANUAL', locationConfirmedAt: '2026-12-01T00:00:00Z' }, NOTE)
+    expect(ok.locationSource).toBe('MANUAL')
+  })
+  it('na atualização, observações existentes são mantidas', () => {
+    const cur = make({ id: 'c', type: 'COMPETITOR', name: 'Drogamais X', externalCode: '', street: 'Rua A', number: '1', city: 'Maringá', notes: 'visitada em 2025', latitude: -23.42, longitude: -51.93 })
+    const rows = sheet(['', 'Drogamais X', 'Maringá', '-23.42', '-51.93', '', NOTE].map(String))
+    const [r] = validateRows(rows.map((x) => ({ ...x, cells: [...x.cells.slice(0, 5), '', NOTE, 'Rua A', '1'] })), { ...COLS, street: 7, number: 8 }, 'COMPETITOR', [cur])
+    expect(r.actions[0]).toBe('update')
+    const [saved] = buildImport([r], () => 'update', false).records
+    expect(saved.notes.startsWith('visitada em 2025\n[Importação ')).toBe(true)
+    expect(saved.locationSource).toBe('AUTO_CORRECTED')
+    expect(r.issues.map((i) => i.code)).toContain('COORDINATE_CORRECTED')
   })
 })
