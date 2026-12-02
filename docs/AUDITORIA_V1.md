@@ -259,3 +259,47 @@ Itens a incorporar ao PROJECT_SPEC na versão 1.1:
 **Previstos e ainda não feitos:**
 - Categorias configuráveis pela interface (5.3). Hoje são sugestões em `constants/establishment.ts`.
 - Itens combinados nesta auditoria e ausentes: inativação (P4), `locationConfirmedAt` e Esc (P5), data do último backup (P2).
+
+## 6. Correções aplicadas
+
+Branch `feat/correcoes-v1`, a partir da versão 1.2.0 (que publicou a validação auditada acima). As correções vão para a versão 1.3.0, a publicar depois da validação no localhost. Cada commit passou pela checagem de tipos e pelos testes (55 testes ao final, 0 falhas).
+
+| Item | Commit | Status | Observação |
+|---|---|---|---|
+| Publicar a validação | `efb5961`, `80edbd9` (tag v1.2.0) | ✅ | Release 1.2.0 no GitHub |
+| P1 — repetição na reimportação | `a8a52ed` | ✅ | Linha cujo registro gravado já será atualizado por outra linha vira "Repetição da linha N (motivo)", com "Ignorar" como padrão |
+| P2 + P3 — proteção dos dados | `d1c3bda`, `7dad659` | ✅ | Cartão no Dashboard: último backup, última alteração, alerta, situação do armazenamento e "Gerar backup agora". A persistência é pedida ao abrir, após importar e após gerar backup. A restauração registra a data do backup restaurado |
+| P4 — inativar em vez de excluir | `9ab707d` | ✅ | Campo `active`, migração Dexie v3, filtro "Situação", Inativar/Reativar nos detalhes, na lista e no diálogo de exclusão, coluna ATIVO no Excel |
+| P5 — ajuste de posição | `297217b` | ✅ | Esc cancela Posicionar, Ajustar posição e Cadastrar concorrente. `locationConfirmedAt` é gravado ao salvar posição manual e ao usar "Confirmar posição", e exibido nos detalhes |
+| P6 — pendências da planilha | `9bacb48` | ✅ | Coluna PENDENCIAS acrescentada às observações com "[Importação dd/mm/aaaa]", sem repetir. As 16 coordenadas reescaladas entram na fila de conferência |
+| P7 — README | `f3e5347` | ✅ | Seção "Backup e restauração" |
+| PROJECT_SPEC 1.1 | `7c29837` | ✅ | Histórico de versões no topo; mudanças marcadas com (1.1) |
+| P8 a P11, categorias configuráveis | — | Adiado | Conforme combinado |
+
+**Mudança de comportamento a registrar (P6):** na atualização por planilha, as observações passaram a se **acumular**. O texto novo é acrescentado, sem substituir o existente nem repetir o mesmo texto. Antes da 1.3.0, uma célula de observações preenchida substituía as observações gravadas.
+
+### 6.1 Reteste (build de produção, perfil de navegador limpo)
+
+| Passo | Antes (1.2.0) | Depois (1.3.0) |
+|---|---|---|
+| 2. Concorrentes: abas | Todas 122, Com erro 2, Duplicidades 3, Outros avisos 26, Sem avisos 91 | Todas 122, Com erro **2**, Duplicidades **3**, Outros avisos **31**, Sem avisos **86** |
+| 2. Linhas com aviso (fora erros) | 29 | **34** (31 + 3 duplicidades) |
+| 2. Coordenadas a conferir | 0 | **16**: 11 Drogamais, 4 São João, 1 Panvel |
+| 3. Reimportação: ações padrão | 121 Atualizar, **1 Revisar** | 121 Atualizar, **1 Ignorar**, 0 Revisar; confirmação liberada direto |
+| 3. Reimportação: resultado | 0 criados, 121 atualizados, 1 ignorado | 0 criados, 121 atualizados, 1 ignorado; nenhuma observação duplicada |
+| 4. Dashboard (próprias / concorrentes / municípios / sem coord. / pendências) | 48 / 121 / 12 / 2 / 35 | 48 / 121 / 12 / 2 / **40** (+5 das coordenadas a conferir que não tinham outra pendência); cartão com "Nunca" e alerta |
+| 8. Backup → limpar → restaurar | Idêntico | Idêntico (48 / 121 / 12 / 2 / 40; 169 registros). Após restaurar, o cartão mostra a data do backup e "Há alterações depois do último backup" |
+
+**Sobre as contagens:** a planilha marca 39 linhas como "Alerta"; o app agora sinaliza 34. As 5 restantes são observações de origem ("Só consta no arquivo Recuperado", "CNPJ da raiz DIMED/Panvel"). Elas não são regras de validação, mas chegam às observações dos registros.
+
+### 6.2 Funções novas testadas no navegador
+
+| Verificação | Resultado |
+|---|---|
+| Cartão de proteção com base vazia: "Nunca" e sem alerta | ✅ |
+| Alerta quando nunca houve backup; some depois de "Gerar backup agora" | ✅ |
+| Armazenamento no navegador de teste | "Pode ser limpo pelo navegador — mantenha backups" (o navegador de teste não concede persistência) |
+| "Confirmar posição": o aviso some e aparece "Posição confirmada em dd/mm/aaaa" | ✅ |
+| Esc cancela o ajuste de posição sem gravar e cancela o cadastro de concorrente | ✅ |
+| Inativar pelo diálogo de exclusão: some da lista (Ativos), aparece em Inativos esmaecido; Dashboard 121 → 120 com "1 registro inativo"; Reativar devolve a contagem | ✅ |
+| Erros de página durante o teste | Nenhum |
