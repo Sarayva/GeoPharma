@@ -33,13 +33,15 @@ interface Props {
   rings: Rings | null
   /** Quando presente, só estes ids ficam em destaque; os demais pontos ficam esmaecidos. */
   highlight: Set<string> | null
+  /** Id da imagem do marcador de cada estabelecimento (ícone da rede). */
+  markerId: (e: Establishment) => string
 }
 
 // Última câmera, preservada ao navegar entre telas.
 let lastCamera: { center: [number, number]; zoom: number } | null = null
 
 function MapViewInner(props: Props) {
-  const { items, theme, bricks, showBricks, selectedBrick, selectedId, draft, picking, focus, rings, highlight } = props
+  const { items, theme, bricks, showBricks, selectedBrick, selectedId, draft, picking, focus, rings, highlight, markerId } = props
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
@@ -121,7 +123,7 @@ function MapViewInner(props: Props) {
         source: SOURCE,
         filter: ['!', ['has', 'point_count']],
         layout: {
-          'icon-image': ['get', 'type'],
+          'icon-image': ['get', 'icon'],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
@@ -193,10 +195,10 @@ function MapViewInner(props: Props) {
   }, [])
 
   useEffect(() => {
-    dataRef.current = toGeoJSON(items)
+    dataRef.current = toGeoJSON(items, markerId)
     const source = mapRef.current?.getSource(SOURCE) as GeoJSONSource | undefined
     source?.setData(dataRef.current)
-  }, [items])
+  }, [items, markerId])
 
   useEffect(() => {
     const map = mapRef.current
