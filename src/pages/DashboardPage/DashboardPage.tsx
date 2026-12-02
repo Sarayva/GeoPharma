@@ -6,8 +6,16 @@ import { DataProtectionCard } from '../../components/Common/DataProtectionCard'
 import { PressureCard } from '../../components/Competition/PressureCard'
 import type { AnalysisConfig } from '../../constants/analysis'
 import { TypeMark } from '../../components/Common/TypeMark'
+import { SalesCard } from '../../components/Sales/SalesCard'
+import type { SalesPeriod } from '../../types/sales'
 
-export function DashboardPage({ items: all, analysisConfig }: { items: Establishment[]; analysisConfig: AnalysisConfig }) {
+interface Props {
+  items: Establishment[]
+  analysisConfig: AnalysisConfig
+  salesPeriod: SalesPeriod
+}
+
+export function DashboardPage({ items: all, analysisConfig, salesPeriod }: Props) {
   // Inativos ficam fora das contagens.
   const items = all.filter(isActive)
   const inactive = all.length - items.length
@@ -32,6 +40,7 @@ export function DashboardPage({ items: all, analysisConfig }: { items: Establish
           <a className="button primary" href="#/importacoes">Importar planilha</a>
         </section>
       )}
+      <SalesCard items={all} period={salesPeriod} />
       <PressureCard items={all} config={analysisConfig} />
       <DataProtectionCard hasData={all.length > 0} />
     </div>

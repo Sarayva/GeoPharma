@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-export type PageId = 'dashboard' | 'mapa' | 'lojas' | 'concorrencia' | 'importacoes'
-const PAGES: PageId[] = ['dashboard', 'mapa', 'lojas', 'concorrencia', 'importacoes']
+export type PageId = 'dashboard' | 'mapa' | 'lojas' | 'concorrencia' | 'vendas' | 'importacoes'
+const PAGES: PageId[] = ['dashboard', 'mapa', 'lojas', 'concorrencia', 'vendas', 'importacoes']
 
 const subscribe = (cb: () => void) => {
   addEventListener('hashchange', cb)

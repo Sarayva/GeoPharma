@@ -9,6 +9,7 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   filter: 'M3 5h18l-7 8.500V20l-4-2v-4.500z',
   radar: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9zM12 11.200v1.600',
+  chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5',
 }
 export type IconName = keyof typeof PATHS

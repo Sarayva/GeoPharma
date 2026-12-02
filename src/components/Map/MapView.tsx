@@ -6,7 +6,7 @@ import type { Establishment, Position } from '../../types/establishment'
 import type { Brick } from '../../services/bricks/bricks'
 import { isValidPosition, roundCoordinate } from '../../utils/coordinates'
 import { applyHighlight, blankStyle, CLUSTERS, fitTo, POINTS, SOURCE, toGeoJSON } from './mapHelpers'
-import { addBrickLayers, BRICK_FILL, setBrickVisibility } from './brickLayers'
+import { addBrickLayers, BRICK_FILL, setBrickVisibility, setSelectedBrick } from './brickLayers'
 import { addRadiusLayers, ringsBounds, setRadii, type Rings } from './radiusLayers'
 import { createMarkerImage } from './markerImages'
 
@@ -16,8 +16,10 @@ interface Props {
   /** Polígonos dos bricks; null enquanto carregam. */
   bricks: Brick[] | null
   showBricks: boolean
-  /** Conteúdo do popup ao clicar em um brick. */
-  describeBrick: (code: string) => Node
+  /** Brick aberto no painel lateral (contorno reforçado). */
+  selectedBrick: string | null
+  /** Clique em um brick fora de qualquer marcador; null ao clicar fora dos bricks. */
+  onBrick: (code: string | null) => void
   selectedId: string | null
   /** Posição em edição: exibe um marcador arrastável. */
   draft: Position | null
@@ -37,11 +39,10 @@ interface Props {
 let lastCamera: { center: [number, number]; zoom: number } | null = null
 
 function MapViewInner(props: Props) {
-  const { items, theme, bricks, showBricks, selectedId, draft, picking, focus, rings, highlight } = props
+  const { items, theme, bricks, showBricks, selectedBrick, selectedId, draft, picking, focus, rings, highlight } = props
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
-  const popupRef = useRef<maplibregl.Popup | null>(null)
   const dataRef = useRef(toGeoJSON([]))
   const propsRef = useRef(props)
   propsRef.current = props
@@ -137,7 +138,7 @@ function MapViewInner(props: Props) {
         },
       })
       const p = propsRef.current
-      if (p.bricks) addBrickLayers(map, p.bricks, p.showBricks, 'gp-selected')
+      if (p.bricks) addBrickLayers(map, p.bricks, p.showBricks, 'gp-selected', p.selectedBrick)
       addRadiusLayers(map, p.rings, 'gp-selected')
       applyHighlight(map, p.highlight)
     })
@@ -162,14 +163,12 @@ function MapViewInner(props: Props) {
       // Pontos sobrepostos: cada clique alterna para o próximo.
       const ids = [...new Set(hits.map((f) => f.properties.id as string))]
       p.onSelect(ids.length ? ids[(ids.indexOf(p.selectedId ?? '') + 1) % ids.length] : null)
-      popupRef.current?.remove()
-      if (ids.length || !p.showBricks || !map.getLayer(BRICK_FILL)) return
+      if (ids.length || !p.showBricks || !map.getLayer(BRICK_FILL)) {
+        if (!ids.length) p.onBrick(null)
+        return
+      }
       const brick = map.queryRenderedFeatures(e.point, { layers: [BRICK_FILL] })[0]
-      if (brick)
-        popupRef.current = new maplibregl.Popup({ maxWidth: '280px', className: 'brick-popup' })
-          .setLngLat(e.lngLat)
-          .setDOMContent(p.describeBrick(String(brick.properties.code)))
-          .addTo(map)
+      p.onBrick(brick ? String(brick.properties.code) : null)
     })
     map.on('mousemove', (e) => {
       if (propsRef.current.picking || !map.getLayer(POINTS)) {
@@ -201,7 +200,7 @@ function MapViewInner(props: Props) {
 
   useEffect(() => {
     const map = mapRef.current
-    if (map && bricks && map.getLayer('gp-selected')) addBrickLayers(map, bricks, propsRef.current.showBricks, 'gp-selected')
+    if (map && bricks && map.getLayer('gp-selected')) addBrickLayers(map, bricks, propsRef.current.showBricks, 'gp-selected', propsRef.current.selectedBrick)
   }, [bricks])
 
   useEffect(() => {
@@ -220,8 +219,12 @@ function MapViewInner(props: Props) {
     const map = mapRef.current
     if (!map) return
     setBrickVisibility(map, showBricks)
-    if (!showBricks) popupRef.current?.remove()
   }, [showBricks])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (map) setSelectedBrick(map, selectedBrick)
+  }, [selectedBrick])
 
   useEffect(() => {
     if (styleTheme.current === theme) return
@@ -237,7 +240,6 @@ function MapViewInner(props: Props) {
   useEffect(() => {
     const map = mapRef.current
     if (map) map.getCanvas().style.cursor = picking ? 'crosshair' : ''
-    if (picking) popupRef.current?.remove()
   }, [picking])
 
   useEffect(() => {

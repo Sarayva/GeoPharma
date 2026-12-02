@@ -5,6 +5,9 @@ import { StoreTable } from '../../components/Competition/StoreTable'
 import { PRESSURE_LABEL, type AnalysisConfig, type Pressure } from '../../constants/analysis'
 import { useBricks } from '../../hooks/useBricks'
 import { useCompetition } from '../../hooks/useCompetition'
+import { useSales, useSalesView, useStoreSales } from '../../hooks/useSales'
+import { describeRange } from '../../services/sales/periods'
+import type { SalesPeriod } from '../../types/sales'
 import { summarizeBricks } from '../../services/analysis/brickSummary'
 import type { StoreAnalysis } from '../../services/analysis/competition'
 import { brickTitle } from '../../services/bricks/bricks'
@@ -18,12 +21,13 @@ interface Props {
   config: AnalysisConfig
   onConfig: (c: AnalysisConfig) => void
   params: URLSearchParams
+  salesPeriod: SalesPeriod
 }
 
 /** '' todas · classe · NONE = sem concorrente até R3 */
 type PressureFilter = '' | Pressure | 'NONE'
 
-export default function CompetitionPage({ items, config, onConfig, params }: Props) {
+export default function CompetitionPage({ items, config, onConfig, params, salesPeriod }: Props) {
   const [tab, setTab] = useState<'stores' | 'bricks'>('stores')
   const [city, setCity] = useState('')
   const [brick, setBrick] = useState('')
@@ -44,6 +48,11 @@ export default function CompetitionPage({ items, config, onConfig, params }: Pro
   // Ao filtrar uma bandeira, contagens, pontuação e tercis consideram só ela.
   const { results } = useCompetition(items, config, brand)
   const { bricks, brickOf } = useBricks(items)
+  const sales = useSales(items)
+  const salesView = useSalesView(sales, salesPeriod)
+  const salesOf = useStoreSales(sales, salesView)
+  const salesColumns = salesView ? { of: salesOf, hasPrevious: !!salesView.previous } : undefined
+  const salesLabel = salesView ? `${describeRange(salesView.range)}${salesView.previous ? ` comparado com ${describeRange(salesView.previous)}` : ''}` : ''
   const brickText = (r: StoreAnalysis) => {
     if (!bricks) return '…'
     const b = brickOf(r.store)
@@ -76,7 +85,7 @@ export default function CompetitionPage({ items, config, onConfig, params }: Pro
     <div className="page">
       <div className="page-head">
         <h1>Concorrência</h1>
-        <button disabled={!results.length} onClick={() => exportAnalysis(rows, brickRows, config, brickText, brand).catch((e) => setError(errorMessage(e)))}>
+        <button disabled={!results.length} onClick={() => exportAnalysis(rows, brickRows, config, brickText, brand, salesColumns && { ...salesColumns, label: salesLabel }).catch((e) => setError(errorMessage(e)))}>
           Exportar (Excel)
         </button>
       </div>
@@ -129,8 +138,9 @@ export default function CompetitionPage({ items, config, onConfig, params }: Pro
           <p className="muted" role="status">
             {plural(rows.length, 'loja', 'lojas')} · Alta {tally('HIGH')} · Média {tally('MEDIUM')} · Baixa {tally('LOW')}
             {brand && ` · considerando só ${brand}`} · ⚠ = distâncias podem estar imprecisas
+            {salesView && <> · Venda: {salesLabel} (<a href="#/vendas">mudar o período</a>)</>}
           </p>
-          <StoreTable rows={rows} config={config} brickText={brickText} />
+          <StoreTable rows={rows} config={config} brickText={brickText} sales={salesColumns} />
         </>
       ) : (
         <>
