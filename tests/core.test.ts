@@ -14,6 +14,7 @@ import { checkCoordinates } from '../src/utils/coordinates'
 import { canonicalCity, cleanText, formatCnpj, normalizeCode, normalizeData, normalizeZip, parseCoordinate } from '../src/services/validation/normalize'
 import { isValidCnpj, pendenciesOf, recordIssues } from '../src/services/validation/rules'
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
+import { backupStatus } from '../src/services/storage/settings'
 
 const make = (p: Partial<Establishment>): Establishment => ({
   ...EMPTY_DATA, id: 'x', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...p,
@@ -251,5 +252,16 @@ describe('bricks', () => {
     expect(applyFilters(items, { ...EMPTY_FILTERS, brick: '1871' }, { brickOf }).map((e) => e.id)).toEqual(['a'])
     expect(applyFilters(items, { ...EMPTY_FILTERS, brick: 'fora' }, { brickOf }).map((e) => e.id)).toEqual(['b'])
     expect(applyFilters(items, EMPTY_FILTERS, { brickOf })).toHaveLength(3)
+  })
+})
+
+describe('proteção dos dados (P2)', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z')
+  it('alerta: nunca houve backup, alterações depois dele, ou mais de 7 dias', () => {
+    expect(backupStatus(null, null, false, now).alert).toBe(null)
+    expect(backupStatus(null, '2026-12-09T00:00:00Z', true, now).alert).toBe('Nenhum backup gerado ainda.')
+    expect(backupStatus('2026-12-09T00:00:00Z', '2026-12-09T10:00:00Z', true, now).alert).toBe('Há alterações depois do último backup.')
+    expect(backupStatus('2026-12-01T00:00:00Z', '2026-11-30T00:00:00Z', true, now).alert).toBe('O último backup tem mais de 7 dias.')
+    expect(backupStatus('2026-12-09T10:00:00Z', '2026-12-09T09:00:00Z', true, now).alert).toBe(null)
   })
 })

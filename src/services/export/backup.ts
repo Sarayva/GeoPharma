@@ -3,6 +3,7 @@ import type { Establishment, EstablishmentData, ImportRecord } from '../../types
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from '../storage/db'
+import { requestPersistence, setLastBackup, touchLastChange } from '../storage/settings'
 import { normalizeData } from '../validation/normalize'
 import { download, timestamp } from './download'
 
@@ -29,6 +30,9 @@ export async function exportBackup() {
     imports: await db.imports.toArray(),
   }
   download(JSON.stringify(backup, null, 2), `geopharma_backup_${timestamp()}.json`, 'application/json')
+  // O app sabe que o arquivo foi gerado, não onde ele foi guardado.
+  await setLastBackup(backup.generatedAt)
+  await requestPersistence()
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
@@ -127,6 +131,6 @@ export function restoreBackup(backup: Backup, mode: 'merge' | 'replace'): Promis
       await db.establishments.bulkPut([...plan.added, ...plan.updated])
     }
     await db.imports.bulkPut(backup.imports)
-    await db.settings.put({ key: 'lastChange', value: new Date().toISOString() })
+    await touchLastChange()
   })
 }

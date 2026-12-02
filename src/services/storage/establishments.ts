@@ -2,6 +2,7 @@ import type { Establishment, EstablishmentData, ImportRecord, Position } from '.
 import { isValidPosition } from '../../utils/coordinates'
 import { codeKey } from '../../utils/establishment'
 import { db } from './db'
+import { touchLastChange } from './settings'
 
 /** crypto.randomUUID só existe em HTTPS/localhost; servidores internos podem usar HTTP. */
 export function newId(): string {
@@ -12,7 +13,7 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-const touch = () => db.settings.put({ key: 'lastChange', value: new Date().toISOString() })
+const touch = touchLastChange
 
 export function buildEstablishment(data: EstablishmentData): Establishment {
   const now = new Date().toISOString()

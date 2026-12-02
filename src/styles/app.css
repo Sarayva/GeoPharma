@@ -60,6 +60,11 @@ summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
 .tile strong { font-size: 34px; line-height: 1.25; color: var(--text); }
 a.tile:hover { border-color: var(--accent); }
 .tile.attention { background: var(--warning-soft); }
+.protection { max-width: 760px; }
+.protection.attention { border-color: var(--warning); }
+.protection dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 20px; margin: 0 0 12px; }
+.protection dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.protection dd { margin: 2px 0 0; }
 .tile.attention, .tile.attention strong { color: var(--warning); }
 .type-mark { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .type-mark svg { width: 17px; height: 17px; flex: none; }

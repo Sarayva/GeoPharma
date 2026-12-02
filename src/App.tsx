@@ -3,6 +3,7 @@ import { AppLayout } from './components/Layout/AppLayout'
 import { useEstablishments } from './hooks/useEstablishments'
 import { useRoute } from './hooks/useRoute'
 import { useTheme } from './hooks/useTheme'
+import { requestPersistence } from './services/storage/settings'
 import { DashboardPage } from './pages/DashboardPage/DashboardPage'
 import { StoresPage } from './pages/StoresPage/StoresPage'
 import { EMPTY_FILTERS, type Filters } from './utils/filters'
@@ -20,7 +21,7 @@ export function App() {
 
   useEffect(() => {
     // Reduz a chance de o navegador descartar os dados por falta de espaço.
-    navigator.storage?.persist?.().catch(() => undefined)
+    requestPersistence()
   }, [])
 
   let page

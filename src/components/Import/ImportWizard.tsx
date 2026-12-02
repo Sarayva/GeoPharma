@@ -5,6 +5,7 @@ import { buildImport, validateRows, type ImportRow, type RowAction } from '../..
 import { WorkbookReader, type SheetRow } from '../../services/excel/workbookReader'
 import { downloadTemplate } from '../../services/export/excelExport'
 import { newId, saveImport } from '../../services/storage/establishments'
+import { requestPersistence } from '../../services/storage/settings'
 import type { Establishment, EstablishmentType } from '../../types/establishment'
 import { errorMessage, plural } from '../../utils/text'
 import { TypeMark } from '../Common/TypeMark'
@@ -99,6 +100,7 @@ export function ImportWizard({ items }: { items: Establishment[] }) {
       updated: result.updated,
       skipped: result.skipped,
     })
+    requestPersistence()
     setSummary(`${plural(result.created, 'registro criado', 'registros criados')}, ${plural(result.updated, 'atualizado', 'atualizados')} e ${plural(result.skipped, 'ignorado', 'ignorados')}.`)
     setStep('done')
   })
