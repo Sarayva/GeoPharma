@@ -24,6 +24,19 @@ Para publicar, copie `dist/` para qualquer servidor web estático. Abrir o `inde
 - O backup JSON inclui estabelecimentos e histórico de importações. A configuração de geocodificação fica
   fora, para que um arquivo recebido não mude o destino dos endereços.
 
+## Bricks IQVIA
+
+O mapa usa `public/data/bricks_fsp.geojson`, gerado a partir do KML da IQVIA:
+
+1. Coloque o KML em `data-raw/Regiao_Sul_Brick_RPE.KML` (a pasta `data-raw/` não vai para o git).
+2. Para incluir ou remover bricks, edite `scripts/bricks-selecionados.json`.
+3. Rode `npm run build:bricks` e faça o commit do GeoJSON gerado.
+
+O script simplifica as geometrias (tolerância de ~50 m) preservando as divisas entre bricks vizinhos.
+Bricks com várias partes são aceitos; partes e furos menores que a tolerância são descartados com aviso.
+Regra de seleção: toda cidade com loja deve aparecer com todos os seus bricks (por isso Paranavaí tem 1870 e 1871).
+O brick de cada estabelecimento é calculado no navegador a partir das coordenadas e nunca é gravado.
+
 ## Rede
 
 | Destino | O que é enviado |

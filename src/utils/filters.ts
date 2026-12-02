@@ -10,17 +10,32 @@ export interface Filters {
   brand: string
   category: string
   location: '' | 'missing' | 'located'
+  /** Código do brick, OUTSIDE_BRICKS ou vazio. */
+  brick: string
 }
+
+export const OUTSIDE_BRICKS = 'fora'
 
 export const EMPTY_FILTERS: Filters = {
-  query: '', type: '', state: '', city: '', brand: '', category: '', location: '',
+  query: '', type: '', state: '', city: '', brand: '', category: '', location: '', brick: '',
 }
 
-export function applyFilters(items: Establishment[], f: Filters): Establishment[] {
+/** Brick do estabelecimento (derivado das coordenadas), quando os bricks estão carregados. */
+export type BrickLookup = (e: Establishment) => { code: string } | null
+
+export function applyFilters(items: Establishment[], f: Filters, brickOf?: BrickLookup): Establishment[] {
   const q = normalize(f.query)
   const rawQuery = f.query.trim().toLowerCase()
+  const brickMatches = (e: Establishment) => {
+    // Sem coordenadas não há brick: o registro fica fora de qualquer filtro de brick.
+    if (!f.brick) return true
+    if (isUnlocated(e) || !brickOf) return false
+    const brick = brickOf(e)
+    return f.brick === OUTSIDE_BRICKS ? brick === null : brick?.code === f.brick
+  }
   return items.filter(
     (e) =>
+      brickMatches(e) &&
       (!f.type || e.type === f.type) &&
       (!f.state || normalize(e.state) === f.state) &&
       (!f.city || cityKey(e) === f.city) &&

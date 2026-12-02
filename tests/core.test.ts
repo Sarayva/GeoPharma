@@ -6,6 +6,9 @@ import { openWorkbook, sheetToMatrix } from '../src/services/excel/parseWorkbook
 import { buildImport, mergeRecord, validateRows } from '../src/services/excel/validateImport'
 import { parseBackup, planMerge } from '../src/services/export/backup'
 import { buildQuery } from '../src/services/geocoding/geocoder'
+import { findBrick, parseBricks } from '../src/services/bricks/bricks'
+import bricksFile from '../public/data/bricks_fsp.geojson?raw'
+import selectionFile from '../scripts/bricks-selecionados.json?raw'
 import type { Establishment } from '../src/types/establishment'
 import { checkCoordinates } from '../src/utils/coordinates'
 import { applyFilters, EMPTY_FILTERS } from '../src/utils/filters'
@@ -106,4 +109,32 @@ describe('backup', () => {
 it('geocodificação envia somente o endereço', () => {
   const q = buildQuery(make({ name: 'SEGREDO', brand: 'SEGREDO', externalCode: 'SEGREDO', notes: 'SEGREDO', street: 'Rua A', number: '1', city: 'Santos', state: 'SP' }))
   expect(q).toEqual({ street: '1 Rua A', city: 'Santos', state: 'SP', country: 'Brasil' })
+})
+
+describe('bricks', () => {
+  const bricks = parseBricks(JSON.parse(bricksFile))
+  it('arquivo publicado tem os 14 bricks selecionados', () => {
+    const selected = JSON.parse(selectionFile).codigos
+    expect(bricks.map((b) => b.code)).toEqual(selected)
+  })
+  it.each([
+    ['Paranavaí', -23.08, -52.4604, '1871'],
+    ['Tapejara', -23.7337, -52.8713, '1865'],
+    ['Cerro Azul, Maringá', -23.4345, -51.9349, '1855'],
+    ['São Paulo (fora)', -23.55, -46.63, null],
+  ])('%s', (_, lat, lng, code) => expect(findBrick(bricks, lat, lng)?.code ?? null).toBe(code))
+  it('ponto do rótulo fica dentro do próprio brick', () => {
+    for (const b of bricks) expect(findBrick([b], b.labelPoint[1], b.labelPoint[0])?.code).toBe(b.code)
+  })
+  it('filtro por brick e "fora dos bricks"; sem coordenadas não entra', () => {
+    const items = [
+      make({ id: 'a', name: 'A', latitude: -23.08, longitude: -52.4604 }),
+      make({ id: 'b', name: 'B', latitude: -23.55, longitude: -46.63 }),
+      make({ id: 'c', name: 'C' }),
+    ]
+    const brickOf = (e: Establishment) => (e.latitude === null ? null : findBrick(bricks, e.latitude, e.longitude!))
+    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: '1871' }, brickOf).map((e) => e.id)).toEqual(['a'])
+    expect(applyFilters(items, { ...EMPTY_FILTERS, brick: 'fora' }, brickOf).map((e) => e.id)).toEqual(['b'])
+    expect(applyFilters(items, EMPTY_FILTERS, brickOf)).toHaveLength(3)
+  })
 })

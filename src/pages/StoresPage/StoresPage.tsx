@@ -5,6 +5,7 @@ import { FilterFields } from '../../components/Filters/FilterFields'
 import { DeleteDialog } from '../../components/Store/DeleteDialog'
 import { EstablishmentForm } from '../../components/Store/EstablishmentForm'
 import { useBrands } from '../../hooks/useBrands'
+import { useBricks } from '../../hooks/useBricks'
 import { exportExcel } from '../../services/export/excelExport'
 import { updateEstablishment } from '../../services/storage/establishments'
 import type { Establishment } from '../../types/establishment'
@@ -28,6 +29,7 @@ export function StoresPage({ items, filters, onFilters }: Props) {
   const [deleting, setDeleting] = useState<Establishment | null>(null)
   const [error, setError] = useState('')
   const brands = useBrands(items)
+  const { bricks, brickOf } = useBricks(items)
 
   useEffect(() => {
     const open = () => {
@@ -41,8 +43,8 @@ export function StoresPage({ items, filters, onFilters }: Props) {
   }, [onFilters])
 
   const rows = useMemo(
-    () => applyFilters(items, filters).sort((a, b) => compareText(a.name, b.name)),
-    [items, filters],
+    () => applyFilters(items, filters, brickOf).sort((a, b) => compareText(a.name, b.name)),
+    [items, filters, brickOf],
   )
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const current = Math.min(pageIndex, pages - 1)
@@ -62,7 +64,7 @@ export function StoresPage({ items, filters, onFilters }: Props) {
         ))}
       </div>
       <div className="filter-bar">
-        <FilterFields items={items} filters={filters} onChange={change} showLocation />
+        <FilterFields items={items} filters={filters} onChange={change} bricks={bricks} showLocation />
         <button onClick={() => change({ ...EMPTY_FILTERS, type: filters.type })}>Limpar</button>
       </div>
       {error && <p className="notice error" role="alert">{error}</p>}

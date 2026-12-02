@@ -10,3 +10,6 @@ dist
 *.xls
 *.csv
 geopharma_backup_*.json
+
+# Arquivos brutos (KML da IQVIA etc.): processados por scripts, nunca servidos nem versionados
+data-raw/
