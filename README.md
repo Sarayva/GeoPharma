@@ -74,6 +74,16 @@ Regras em `src/services/validation/` (funções puras, com testes em `tests/`):
 - Faixas de CEP por cidade: `src/constants/cepRanges.ts`. Cidade fora da tabela não gera aviso.
 - Municípios do PR (grafia oficial do IBGE): `src/constants/municipiosPR.ts`.
 
+## Análise de concorrência
+
+Tela "Concorrência", calculada no navegador a partir de lojas e concorrentes **ativos com coordenadas** (nada é gravado):
+
+- Pontuação = 3 × concorrentes até 300 m + 2 × entre 300 e 500 m + 1 × entre 500 m e 1 km. Os limites são inclusivos.
+- Classificação por tercis entre as lojas analisadas (empates ficam na mesma classe; pontuação 0 é sempre Baixa;
+  com menos de 3 lojas, usa limites fixos). Ao filtrar uma bandeira, tudo é recalculado só com ela.
+- Padrões em `src/constants/analysis.ts`; ajustes feitos na tela valem até recarregar a página.
+- Regras em `src/services/analysis/` (funções puras, com testes).
+
 ## Rede
 
 | Destino | O que é enviado |

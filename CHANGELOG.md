@@ -5,6 +5,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), 
 
 ## [Não lançado]
 
+Análise de concorrência (início da V3), prevista para a 1.4.0.
+
+### Adicionado
+
+- Tela "Concorrência" (novo item no menu): por loja própria, concorrente e loja própria mais próximos, concorrentes em 300 m / 500 m / 1 km, pontuação de pressão (pesos 3 / 2 / 1) e classificação Alta / Média / Baixa por tercis ou limites fixos. Ordenação por coluna, filtros (município, brick, pressão, bandeira do concorrente), linha expandida com os concorrentes até 1 km e "Ver no mapa".
+- Aba "Por brick": lojas FSP, concorrentes por bandeira, participação da FSP e pontuação média.
+- Exportação Excel com as abas LOJAS, BRICKS e PARAMETROS.
+- Raios, pesos e método ajustáveis na tela (valem até recarregar a página).
+- Mapa: "Mostrar raios" na loja própria selecionada, concorrentes até 1 km em destaque e seção "Concorrentes próximos" nos detalhes.
+- Dashboard: cartão "Pressão competitiva".
+- Aviso "distâncias podem estar imprecisas" quando a loja ou um concorrente até 1 km tem coordenada corrigida ou geocodificada não conferida, ou coordenada idêntica a outro registro.
+
 ## [1.3.0] - 2026-12-02
 
 Correções de fechamento da V1 (auditoria em `docs/AUDITORIA_V1.md`).

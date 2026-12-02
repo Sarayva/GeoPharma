@@ -138,6 +138,34 @@ dialog::backdrop { background: rgb(8 18 23 / 0.5); }
 :root[data-theme='dark'] .maplibregl-ctrl-group { background: #dfe7ea; }
 :root[data-theme='dark'] .maplibregl-ctrl-attrib a, :root[data-theme='dark'] .maplibregl-ctrl-attrib { color: #16252d; }
 
+
+/* Concorrência */
+.pressure { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pressure-high { background: var(--danger-soft); color: var(--danger); }
+.pressure-medium { background: var(--warning-soft); color: var(--warning); }
+.pressure-low { background: var(--accent-soft); color: var(--accent); }
+.imprecise { color: var(--warning); cursor: help; font-weight: 700; }
+.block { display: block; }
+table.competition th button.sort { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+table.competition th.num, table.competition td.num { text-align: right; }
+table.competition td { vertical-align: middle; }
+table.competition .expand { min-height: 0; padding: 2px 6px; font-size: 13px; }
+tr.expanded > td { background: var(--bg); }
+table.nested { margin: 2px 0 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table.nested th { position: static; }
+.settings { padding: 10px 16px; }
+.settings summary { margin: 4px 0; }
+.pressure-card { max-width: 760px; }
+.pressure-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.pressure-links a { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; }
+.pressure-links a:hover { border-color: var(--accent); }
+.pressure-links strong { font-size: 22px; }
+.nearby { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.nearby h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.nearby-list { list-style: none; padding: 0; margin: 6px 0; }
+.nearby-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.nearby-list b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 800px) {
   .app { grid-template: var(--topbar) minmax(0, 1fr) 56px / minmax(0, 1fr); }
   .sidebar { grid-row: 3; flex-direction: row; padding: 0; border: 0; border-top: 1px solid var(--line); }

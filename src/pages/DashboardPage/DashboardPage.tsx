@@ -3,9 +3,11 @@ import type { Establishment } from '../../types/establishment'
 import { countCities, isActive, isUnlocated } from '../../utils/establishment'
 import { formatNumber, plural } from '../../utils/text'
 import { DataProtectionCard } from '../../components/Common/DataProtectionCard'
+import { PressureCard } from '../../components/Competition/PressureCard'
+import type { AnalysisConfig } from '../../constants/analysis'
 import { TypeMark } from '../../components/Common/TypeMark'
 
-export function DashboardPage({ items: all }: { items: Establishment[] }) {
+export function DashboardPage({ items: all, analysisConfig }: { items: Establishment[]; analysisConfig: AnalysisConfig }) {
   // Inativos ficam fora das contagens.
   const items = all.filter(isActive)
   const inactive = all.length - items.length
@@ -30,6 +32,7 @@ export function DashboardPage({ items: all }: { items: Establishment[] }) {
           <a className="button primary" href="#/importacoes">Importar planilha</a>
         </section>
       )}
+      <PressureCard items={all} config={analysisConfig} />
       <DataProtectionCard hasData={all.length > 0} />
     </div>
   )
